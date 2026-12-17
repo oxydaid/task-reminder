@@ -69,14 +69,10 @@ function CheckoutPageContent() {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
 
-  // Active Transaction state (if checkout is created or resuming)
   const [activeTx, setActiveTx] = useState<Transaction | null>(null);
   const [activeTxLoading, setActiveTxLoading] = useState<boolean>(false);
-
-  // Copy indicator state
   const [copiedKey, setCopiedKey] = useState<string>("");
 
-  // Proof upload state
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [proofNotes, setProofNotes] = useState<string>("");
@@ -91,7 +87,6 @@ function CheckoutPageContent() {
     }
   }, [user, authLoading, router, planParam]);
 
-  // Load existing tx if tx param is present
   useEffect(() => {
     if (txParam && user) {
       setActiveTxLoading(true);
@@ -143,7 +138,6 @@ function CheckoutPageContent() {
     }
   }, [user, planParam]);
 
-  // Manage file preview cleanup
   useEffect(() => {
     if (!proofFile) {
       setPreviewUrl(null);
@@ -157,7 +151,6 @@ function CheckoutPageContent() {
   const selectedPlan = plans.find((p) => p.id === selectedPlanId);
   const selectedMethod = paymentMethods.find((m) => m.id === selectedMethodId);
 
-  // Fee Calculation
   const subtotal = selectedPlan ? selectedPlan.price : 0;
   let feeAmount = 0;
   if (selectedMethod && subtotal > 0) {
@@ -196,7 +189,6 @@ function CheckoutPageContent() {
       });
 
       if (res && res.id) {
-        // Fetch full transaction to ensure all fields are up-to-date
         const fullTx = await transactionsApi.getById(res.id);
         setActiveTx(fullTx || res);
         window.history.replaceState(null, "", `/checkout?tx=${res.id}`);
@@ -221,13 +213,11 @@ function CheckoutPageContent() {
     setProofSuccess("");
 
     try {
-      // 1. Upload image file
       const upRes = await uploadsApi.uploadProof(proofFile);
       if (!upRes || !upRes.url) {
         throw new Error("Gagal mengunggah file bukti pembayaran");
       }
 
-      // 2. Submit payment proof
       await transactionsApi.uploadProof(activeTx.id, {
         file_path: upRes.url,
         file_name: upRes.file_name || proofFile.name,
@@ -236,7 +226,6 @@ function CheckoutPageContent() {
         notes: proofNotes,
       });
 
-      // 3. Refresh active transaction data
       const updated = await transactionsApi.getById(activeTx.id);
       setActiveTx(updated);
       setProofFile(null);
@@ -251,35 +240,31 @@ function CheckoutPageContent() {
 
   if (authLoading || (loading && !plans.length) || activeTxLoading) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center text-sm text-[#9C9C9C]">
+      <div className="min-h-[70vh] flex items-center justify-center text-sm text-muted-text bg-cloud">
         Menyiapkan halaman pembayaran...
       </div>
     );
   }
 
-  // ==========================================
   // VIEW A: ACTIVE TRANSACTION / INVOICE VIEW
-  // ==========================================
   if (activeTx) {
     const isBank = activeTx.payment_method_type === "bank_transfer";
     const paymentInfo = getTxPaymentInfo(activeTx);
     const isPaid = activeTx.status === "paid";
     const isWaitingVerification = activeTx.status === "waiting_verification";
-    const isPending = activeTx.status === "pending_payment";
     const isRejected = activeTx.status === "rejected";
 
     return (
-      <div className="min-h-screen bg-[#FAFAFA] py-8 sm:py-12">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6">
-          {/* Top navigation */}
-          <div className="flex items-center justify-between mb-6">
+      <div className="min-h-screen bg-cloud py-8 sm:py-12">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <button
               type="button"
               onClick={() => {
                 setActiveTx(null);
                 window.history.replaceState(null, "", "/checkout");
               }}
-              className="inline-flex items-center gap-1.5 text-xs text-[#6B6B6B] hover:text-[#0A0A0A] transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-text hover:text-ink transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Ganti Paket atau Metode Lain</span>
@@ -287,44 +272,41 @@ function CheckoutPageContent() {
 
             <Link
               href={`/dashboard/transactions?id=${activeTx.id}`}
-              className="inline-flex items-center gap-1 text-xs text-[#6366F1] font-semibold hover:underline"
+              className="inline-flex items-center gap-1 text-xs text-sage-700 font-bold hover:underline"
             >
               <span>Buka di Riwayat Transaksi</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          {/* Header Title */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-8">
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0A0A0A] tracking-tight">
-                  Instruksi & Bukti Pembayaran
-                </h1>
-              </div>
-              <p className="text-xs sm:text-sm text-[#6B6B6B] mt-1">
-                Kode Transaksi: <strong className="font-mono text-[#0A0A0A]">#{activeTx.code}</strong>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+                Instruksi &amp; Bukti Pembayaran
+              </h1>
+              <p className="text-xs sm:text-sm text-muted-text mt-1">
+                Kode Transaksi: <strong className="font-mono text-ink">#{activeTx.code}</strong>
               </p>
             </div>
 
             <div className="flex items-center gap-2">
               {isPaid ? (
-                <Badge variant="outline" className="text-emerald-700 bg-emerald-50 border-emerald-200">
+                <Badge variant="success">
                   <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
                   Pembayaran Terverifikasi (Lunas)
                 </Badge>
               ) : isWaitingVerification ? (
-                <Badge variant="outline" className="text-blue-700 bg-blue-50 border-blue-200">
+                <Badge variant="default" className="bg-sky-50 text-sky-700 border-sky-200">
                   <Clock className="w-3.5 h-3.5 mr-1" />
                   Menunggu Verifikasi Admin
                 </Badge>
               ) : isRejected ? (
-                <Badge variant="outline" className="text-red-700 bg-red-50 border-red-200">
+                <Badge variant="error">
                   <AlertCircle className="w-3.5 h-3.5 mr-1" />
                   Bukti Ditolak (Harap Unggah Ulang)
                 </Badge>
               ) : (
-                <Badge variant="outline" className="text-amber-700 bg-amber-50 border-amber-200">
+                <Badge variant="warning">
                   <Clock className="w-3.5 h-3.5 mr-1" />
                   Menunggu Pembayaran
                 </Badge>
@@ -332,23 +314,21 @@ function CheckoutPageContent() {
             </div>
           </div>
 
-          {/* Rejection Notice Banner */}
           {isRejected && activeTx.rejection_reason ? (
-            <div className="mb-6 p-4 rounded-[10px] bg-red-50 border border-red-200 text-xs text-red-800 space-y-1">
-              <div className="font-bold flex items-center gap-1.5 text-red-900">
+            <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+              <div className="font-bold flex items-center gap-1.5 text-rose-900">
                 <AlertCircle className="w-4 h-4" />
                 <span>Alasan Penolakan dari Admin:</span>
               </div>
               <p className="leading-relaxed pl-5">{activeTx.rejection_reason}</p>
-              <p className="text-[11px] text-red-700 pl-5 pt-1">
+              <p className="text-[11px] text-rose-700 pl-5 pt-1">
                 Silakan lakukan transfer sesuai rincian rekening di bawah ini dan unggah foto bukti transfer yang jelas.
               </p>
             </div>
           ) : null}
 
-          {/* Success Proof Banner */}
           {proofSuccess ? (
-            <div className="mb-6 p-4 rounded-[10px] bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
+            <div className="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
               <div>
                 <span className="font-bold block">{proofSuccess}</span>
@@ -360,47 +340,45 @@ function CheckoutPageContent() {
           ) : null}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left 7 Cols: Payment Details + Proof Upload Form */}
             <div className="lg:col-span-7 space-y-6">
-              {/* Payment Account Details Card */}
-              <Card className="p-0 overflow-hidden border-[#E8E8EC] shadow-sm">
-                <CardHeader className="px-5 py-4 border-b border-[#E8E8EC] bg-white">
-                  <div className="flex items-center justify-between">
+              <Card className="p-0 overflow-hidden">
+                <CardHeader className="px-5 py-4 border-b border-sage-100 bg-white">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <CardTitle className="text-sm font-bold flex items-center gap-2">
                       {isBank ? (
-                        <CreditCard className="w-4 h-4 text-[#6366F1]" />
+                        <CreditCard className="w-4 h-4 text-sage-600" />
                       ) : (
-                        <QrCode className="w-4 h-4 text-[#6366F1]" />
+                        <QrCode className="w-4 h-4 text-sage-600" />
                       )}
                       <span>Tujuan Pembayaran: {activeTx.payment_method_name}</span>
                     </CardTitle>
-                    <span className="text-[11px] font-mono text-[#9C9C9C]">
+                    <span className="text-[11px] font-mono text-muted-text">
                       Batas: {formatDateWIB(activeTx.expires_at)}
                     </span>
                   </div>
                 </CardHeader>
                 <CardContent className="p-5 space-y-4">
                   {isBank ? (
-                    <div className="p-4 rounded-[10px] bg-indigo-50/30 border border-indigo-100 space-y-3">
+                    <div className="p-4 rounded-2xl bg-sage-50 border border-sage-200/70 space-y-3">
                       <div>
-                        <span className="text-[10px] uppercase font-semibold text-[#6B6B6B] block">
+                        <span className="text-[10px] uppercase font-bold text-muted-text block">
                           Bank Tujuan
                         </span>
-                        <span className="font-bold text-sm text-[#0A0A0A]">
+                        <span className="font-bold text-sm text-ink">
                           {paymentInfo.bankName || activeTx.payment_method_name}
                         </span>
                       </div>
 
-                      <div className="bg-white p-3.5 rounded-[8px] border border-indigo-100 flex items-center justify-between gap-3">
+                      <div className="bg-white p-3.5 rounded-xl border border-sage-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <span className="text-[10px] text-[#9C9C9C] uppercase font-semibold block">
+                          <span className="text-[10px] text-muted-text uppercase font-bold block">
                             Nomor Rekening
                           </span>
-                          <span className="font-mono font-extrabold text-base sm:text-lg text-[#0A0A0A] tracking-wider block mt-0.5">
+                          <span className="font-mono font-extrabold text-base sm:text-lg text-ink tracking-wider block mt-0.5 break-all">
                             {paymentInfo.accountNumber || "-"}
                           </span>
-                          <span className="text-xs text-[#6B6B6B] block mt-0.5">
-                            Atas Nama: <strong>{paymentInfo.accountName || "-"}</strong>
+                          <span className="text-xs text-muted-text block mt-0.5">
+                            Atas Nama: <strong className="text-ink">{paymentInfo.accountName || "-"}</strong>
                           </span>
                         </div>
 
@@ -408,7 +386,7 @@ function CheckoutPageContent() {
                           size="sm"
                           variant="outline"
                           onClick={() => handleCopyText("account", paymentInfo.accountNumber)}
-                          className="shrink-0 flex items-center gap-1.5 font-medium"
+                          className="shrink-0 w-full sm:w-auto"
                         >
                           {copiedKey === "account" ? (
                             <>
@@ -425,40 +403,38 @@ function CheckoutPageContent() {
                       </div>
                     </div>
                   ) : (
-                    /* QRIS Display */
-                    <div className="p-5 rounded-[10px] bg-purple-50/30 border border-purple-100 flex flex-col items-center justify-center text-center">
-                      <span className="text-xs font-bold text-[#0A0A0A] mb-2">
+                    <div className="p-5 rounded-2xl bg-cream border border-sage-200/70 flex flex-col items-center justify-center text-center">
+                      <span className="text-xs font-bold text-ink mb-2.5">
                         Pindai QRIS untuk Pembayaran
                       </span>
                       {paymentInfo.qrisUrl ? (
-                        <div className="bg-white p-2.5 rounded-[10px] border border-purple-100 shadow-xs mb-3">
+                        <div className="bg-white p-3 rounded-2xl border border-sage-200 shadow-card mb-3">
                           <img
                             src={paymentInfo.qrisUrl}
                             alt="QRIS Barcode"
-                            className="w-56 h-56 object-contain rounded-[6px]"
+                            className="w-52 h-52 sm:w-56 sm:h-56 object-contain rounded-xl"
                           />
                         </div>
                       ) : (
-                        <div className="w-48 h-48 bg-zinc-100 rounded-[10px] flex items-center justify-center text-zinc-400 mb-3">
+                        <div className="w-48 h-48 bg-sage-100 rounded-2xl flex items-center justify-center text-sage-500 mb-3">
                           <QrCode className="w-16 h-16" />
                         </div>
                       )}
-                      <div className="font-semibold text-xs text-[#0A0A0A]">
-                        {paymentInfo.accountName || "Task Reminder Official"}
+                      <div className="font-bold text-xs text-ink">
+                        {paymentInfo.accountName || "Taskly Official"}
                       </div>
-                      <div className="text-[11px] text-[#6B6B6B] mt-1 max-w-sm">
+                      <div className="text-[11px] text-muted-text mt-1 max-w-sm">
                         Buka aplikasi GoPay, OVO, Dana, BCA Mobile, atau e-wallet lainnya, lalu pindai kode QRIS di atas.
                       </div>
                     </div>
                   )}
 
-                  {/* Transfer Amount Highlight with copy */}
-                  <div className="p-3.5 rounded-[8px] bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-3">
+                  <div className="p-3.5 rounded-2xl bg-sage-50/70 border border-sage-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <span className="text-[10px] text-[#9C9C9C] uppercase font-semibold block">
+                      <span className="text-[10px] text-muted-text uppercase font-bold block">
                         Total Jumlah Transfer
                       </span>
-                      <span className="font-extrabold text-lg text-[#6366F1] block mt-0.5">
+                      <span className="font-extrabold text-lg text-sage-700 block mt-0.5">
                         {formatRupiah(activeTx.total_amount)}
                       </span>
                     </div>
@@ -467,7 +443,7 @@ function CheckoutPageContent() {
                       size="sm"
                       variant="outline"
                       onClick={() => handleCopyText("amount", String(activeTx.total_amount))}
-                      className="shrink-0 flex items-center gap-1.5 font-medium"
+                      className="shrink-0 w-full sm:w-auto"
                     >
                       {copiedKey === "amount" ? (
                         <>
@@ -485,16 +461,16 @@ function CheckoutPageContent() {
                 </CardContent>
               </Card>
 
-              {/* KOLOM BUKTI PEMBAYARAN */}
-              <Card className="p-0 overflow-hidden border-[#E8E8EC] shadow-sm">
-                <CardHeader className="px-5 py-4 border-b border-[#E8E8EC] bg-white">
-                  <div className="flex items-center justify-between">
+              {/* Kolom Bukti Pembayaran */}
+              <Card className="p-0 overflow-hidden">
+                <CardHeader className="px-5 py-4 border-b border-sage-100 bg-white">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <CardTitle className="text-sm font-bold flex items-center gap-2">
-                      <Upload className="w-4 h-4 text-[#6366F1]" />
+                      <Upload className="w-4 h-4 text-sage-600" />
                       <span>Kolom Bukti Pembayaran</span>
                     </CardTitle>
                     {activeTx.proofs && activeTx.proofs.length > 0 ? (
-                      <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                      <span className="text-[11px] text-emerald-600 font-bold flex items-center gap-1">
                         <FileCheck2 className="w-3.5 h-3.5" />
                         {activeTx.proofs.length} Bukti Terlampir
                       </span>
@@ -505,23 +481,22 @@ function CheckoutPageContent() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-5 space-y-4">
-                  {/* Previously uploaded proofs */}
                   {activeTx.proofs && activeTx.proofs.length > 0 ? (
                     <div className="space-y-2.5">
-                      <span className="text-xs font-semibold text-[#0A0A0A] block">
+                      <span className="text-xs font-bold text-ink block">
                         Bukti Transfer yang Telah Diunggah:
                       </span>
                       {activeTx.proofs.map((proof) => (
                         <div
                           key={proof.id}
-                          className="p-3 rounded-[8px] bg-zinc-50 border border-zinc-200 flex items-center justify-between text-xs"
+                          className="p-3 rounded-2xl bg-sage-50/70 border border-sage-200/70 flex items-center justify-between text-xs gap-2"
                         >
                           <div className="flex items-center gap-3 min-w-0 flex-1">
                             <a
                               href={proof.file_path}
                               target="_blank"
                               rel="noreferrer"
-                              className="w-12 h-12 rounded-[6px] bg-zinc-200 overflow-hidden shrink-0 border block hover:opacity-85 transition-opacity"
+                              className="w-12 h-12 rounded-xl bg-sage-200 overflow-hidden shrink-0 border border-sage-200 block hover:opacity-85 transition-opacity"
                             >
                               <img
                                 src={proof.file_path}
@@ -530,15 +505,15 @@ function CheckoutPageContent() {
                               />
                             </a>
                             <div className="min-w-0 flex-1">
-                              <span className="font-semibold text-[#0A0A0A] truncate block">
+                              <span className="font-bold text-ink truncate block">
                                 {proof.file_name}
                               </span>
-                              <span className="text-[10px] text-[#9C9C9C] block mt-0.5">
+                              <span className="text-[10px] text-muted-text block mt-0.5">
                                 Diunggah {formatDateWIB(proof.created_at)}
                               </span>
                               {proof.notes ? (
-                                <span className="text-[11px] text-[#6B6B6B] italic block mt-0.5 truncate">
-                                  "{proof.notes}"
+                                <span className="text-[11px] text-muted-text italic block mt-0.5 truncate">
+                                  &quot;{proof.notes}&quot;
                                 </span>
                               ) : null}
                             </div>
@@ -548,9 +523,9 @@ function CheckoutPageContent() {
                             href={proof.file_path}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-xs text-[#6366F1] font-semibold hover:underline flex items-center gap-1 shrink-0 ml-2"
+                            className="text-xs text-sage-700 font-bold hover:underline flex items-center gap-1 shrink-0"
                           >
-                            <span>Lihat Foto</span>
+                            <span>Lihat</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         </div>
@@ -558,19 +533,19 @@ function CheckoutPageContent() {
                     </div>
                   ) : null}
 
-                  {/* Upload Form (if pending, waiting, or rejected) */}
                   {!isPaid ? (
-                    <div className="p-4 rounded-[10px] border border-dashed border-zinc-300 bg-white space-y-3.5">
-                      <div className="text-xs font-semibold text-[#0A0A0A] flex items-center justify-between">
+                    <div className="p-4 rounded-2xl border border-dashed border-sage-300 bg-white space-y-3.5">
+                      <div className="text-xs font-bold text-ink flex flex-wrap items-center justify-between gap-2">
                         <span>
                           {activeTx.proofs && activeTx.proofs.length > 0
                             ? "Unggah Bukti Revisi / Tambahan:"
                             : "Unggah Foto Struk Transfer:"}
                         </span>
-                        <span className="text-[10px] text-[#9C9C9C]">JPG, PNG, WEBP (Maks. 5 MB)</span>
+                        <span className="text-[10px] text-muted-text font-medium">
+                          JPG, PNG, WEBP (Maks. 5 MB)
+                        </span>
                       </div>
 
-                      {/* Hidden File Input */}
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -585,11 +560,10 @@ function CheckoutPageContent() {
                         className="hidden"
                       />
 
-                      {/* Dropzone / Preview Area */}
                       {previewUrl ? (
-                        <div className="p-3 rounded-[8px] bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-3">
+                        <div className="p-3 rounded-xl bg-sage-50 border border-sage-200 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <div className="w-14 h-14 rounded-[6px] overflow-hidden border border-zinc-300 bg-zinc-200 shrink-0">
+                            <div className="w-14 h-14 rounded-xl overflow-hidden border border-sage-200 bg-sage-100 shrink-0">
                               <img
                                 src={previewUrl}
                                 alt="Preview Bukti"
@@ -597,13 +571,13 @@ function CheckoutPageContent() {
                               />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <span className="font-semibold text-xs text-[#0A0A0A] truncate block">
+                              <span className="font-bold text-xs text-ink truncate block">
                                 {proofFile?.name}
                               </span>
-                              <span className="text-[10px] text-[#9C9C9C] block mt-0.5">
+                              <span className="text-[10px] text-muted-text block mt-0.5">
                                 {proofFile ? `${(proofFile.size / 1024 / 1024).toFixed(2)} MB` : ""}
                               </span>
-                              <span className="text-[10px] text-emerald-600 font-medium block mt-0.5">
+                              <span className="text-[10px] text-emerald-600 font-semibold block mt-0.5">
                                 Foto siap dikirim
                               </span>
                             </div>
@@ -617,7 +591,7 @@ function CheckoutPageContent() {
                               setProofFile(null);
                               if (fileInputRef.current) fileInputRef.current.value = "";
                             }}
-                            className="text-zinc-500 hover:text-red-600"
+                            className="text-muted-text hover:text-rose-600"
                           >
                             <X className="w-4 h-4" />
                           </Button>
@@ -625,29 +599,28 @@ function CheckoutPageContent() {
                       ) : (
                         <div
                           onClick={() => fileInputRef.current?.click()}
-                          className="py-6 px-4 rounded-[8px] border-2 border-dashed border-zinc-200 hover:border-[#6366F1] bg-zinc-50/50 hover:bg-indigo-50/20 transition-all cursor-pointer text-center"
+                          className="py-6 px-4 rounded-2xl border-2 border-dashed border-sage-200 hover:border-sage-600 bg-sage-50/40 hover:bg-sage-50 transition-all cursor-pointer text-center"
                         >
-                          <ImageIcon className="w-8 h-8 text-zinc-400 mx-auto mb-2" />
-                          <span className="text-xs font-semibold text-[#0A0A0A] block">
+                          <ImageIcon className="w-8 h-8 text-sage-500 mx-auto mb-2" />
+                          <span className="text-xs font-bold text-ink block">
                             Klik untuk memilih foto bukti transfer
                           </span>
-                          <span className="text-[11px] text-[#9C9C9C] block mt-1">
+                          <span className="text-[11px] text-muted-text block mt-1">
                             Ambil foto struk ATM, bukti transfer m-banking, atau tangkapan layar pembayaran
                           </span>
                         </div>
                       )}
 
-                      {/* Notes Input */}
                       <input
                         type="text"
                         value={proofNotes}
                         onChange={(e) => setProofNotes(e.target.value)}
                         placeholder="Catatan transfer (opsional, contoh: Transfer via BCA an Budi)"
-                        className="w-full text-xs px-3.5 py-2.5 rounded-[8px] border border-[#E8E8EC] outline-none focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1] transition-all bg-white"
+                        className="w-full text-base sm:text-xs px-3.5 py-2.5 rounded-xl border border-sage-200 outline-none focus:border-sage-600 focus:ring-2 focus:ring-sage-600/20 transition-all bg-white text-ink placeholder:text-muted-text/70"
                       />
 
                       {proofError ? (
-                        <div className="text-xs text-red-600 flex items-center gap-1.5">
+                        <div className="text-xs text-rose-600 flex items-center gap-1.5">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>{proofError}</span>
                         </div>
@@ -658,14 +631,14 @@ function CheckoutPageContent() {
                         onClick={handleUploadProof}
                         isLoading={uploadingProof}
                         disabled={!proofFile || uploadingProof}
-                        className="w-full h-10 text-xs font-bold"
+                        className="w-full h-11 text-xs"
                       >
-                        <Upload className="w-3.5 h-3.5 mr-1.5" />
-                        Kirim Bukti Pembayaran
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Kirim Bukti Pembayaran</span>
                       </Button>
                     </div>
                   ) : (
-                    <div className="p-4 rounded-[8px] bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 space-y-1">
+                    <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 space-y-1">
                       <span className="font-bold block">Paket Anda Telah Aktif!</span>
                       <span className="text-[11px] text-emerald-700 block">
                         Pembayaran telah diverifikasi oleh admin. Batas kuota dan pengingat WhatsApp pada akun Anda telah diperbarui.
@@ -676,55 +649,54 @@ function CheckoutPageContent() {
               </Card>
             </div>
 
-            {/* Right 5 Cols: Order Summary & Navigation */}
-            <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-20">
-              <Card className="p-0 overflow-hidden border-[#E8E8EC] shadow-sm">
-                <CardHeader className="px-5 py-4 border-b border-[#E8E8EC]">
-                  <CardTitle className="text-base font-bold">Ringkasan Pesanan</CardTitle>
+            <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-24">
+              <Card className="p-0 overflow-hidden">
+                <CardHeader className="px-5 py-4 border-b border-sage-100">
+                  <CardTitle className="text-base font-extrabold">Ringkasan Pesanan</CardTitle>
                 </CardHeader>
                 <CardContent className="p-5 space-y-4">
-                  <div className="p-3.5 rounded-[8px] bg-zinc-50 border border-zinc-200/60">
+                  <div className="p-3.5 rounded-2xl bg-sage-50 border border-sage-200/70">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-sm text-[#0A0A0A]">
+                      <span className="font-bold text-sm text-ink">
                         Paket {activeTx.plan_name}
                       </span>
                       <Badge variant="outline" className="text-xs">
                         1 Bulan
                       </Badge>
                     </div>
-                    <ul className="mt-2.5 space-y-1.5 text-[11px] text-[#6B6B6B]">
+                    <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-text">
                       <li className="flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <Check className="w-3.5 h-3.5 text-sage-600" />
                         <span>Maksimal {activeTx.plan_course_limit} Mata Kuliah</span>
                       </li>
                       <li className="flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <Check className="w-3.5 h-3.5 text-sage-600" />
                         <span>Maksimal {activeTx.plan_task_limit} Tugas Aktif</span>
                       </li>
                       <li className="flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <Check className="w-3.5 h-3.5 text-sage-600" />
                         <span>Maksimal {activeTx.plan_notification_limit} Pengingat WhatsApp</span>
                       </li>
                     </ul>
                   </div>
 
                   <div className="space-y-2 text-xs">
-                    <div className="flex justify-between text-[#6B6B6B]">
+                    <div className="flex justify-between text-muted-text">
                       <span>Harga Paket</span>
-                      <span className="font-medium text-[#0A0A0A]">
+                      <span className="font-semibold text-ink">
                         {formatRupiah(activeTx.subtotal)}
                       </span>
                     </div>
-                    <div className="flex justify-between text-[#6B6B6B]">
+                    <div className="flex justify-between text-muted-text">
                       <span>Biaya Layanan ({activeTx.payment_method_name})</span>
-                      <span className="font-medium text-[#0A0A0A]">
+                      <span className="font-semibold text-ink">
                         {activeTx.fee_amount === 0 ? "Gratis (Rp 0)" : formatRupiah(activeTx.fee_amount)}
                       </span>
                     </div>
 
-                    <div className="pt-3 border-t border-[#E8E8EC] flex justify-between items-baseline">
-                      <span className="text-sm font-bold text-[#0A0A0A]">Total Pembayaran</span>
-                      <span className="text-lg font-extrabold text-[#6366F1]">
+                    <div className="pt-3 border-t border-sage-100 flex justify-between items-baseline">
+                      <span className="text-sm font-bold text-ink">Total Pembayaran</span>
+                      <span className="text-lg font-extrabold text-sage-700">
                         {formatRupiah(activeTx.total_amount)}
                       </span>
                     </div>
@@ -732,13 +704,13 @@ function CheckoutPageContent() {
 
                   <div className="pt-2 space-y-2">
                     <Link href={`/dashboard/transactions?id=${activeTx.id}`} className="block">
-                      <Button variant="outline" className="w-full text-xs font-semibold">
+                      <Button variant="outline" className="w-full text-xs">
                         Lihat di Riwayat Transaksi
                       </Button>
                     </Link>
 
                     <Link href="/dashboard" className="block">
-                      <Button variant="ghost" className="w-full text-xs text-[#6B6B6B]">
+                      <Button variant="ghost" className="w-full text-xs">
                         Kembali ke Dashboard
                       </Button>
                     </Link>
@@ -752,57 +724,51 @@ function CheckoutPageContent() {
     );
   }
 
-  // ==========================================
   // VIEW B: PLAN SELECTION & CHECKOUT FORM
-  // ==========================================
   return (
-    <div className="min-h-screen bg-[#FAFAFA] py-8 sm:py-12">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6">
-        {/* Back Link */}
+    <div className="min-h-screen bg-cloud py-8 sm:py-12">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <Link
           href="/pricing"
-          className="inline-flex items-center gap-1.5 text-xs text-[#6B6B6B] hover:text-[#0A0A0A] mb-6 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-text hover:text-ink mb-6 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Kembali ke Pilihan Paket</span>
         </Link>
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-8">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0A0A0A] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
               Checkout Langganan
             </h1>
-            <p className="text-xs sm:text-sm text-[#6B6B6B] mt-1">
+            <p className="text-xs sm:text-sm text-muted-text mt-1">
               Selesaikan pembayaran manual untuk mengaktifkan kuota paket Anda.
             </p>
           </div>
-          <Badge variant="outline" className="w-fit text-emerald-700 bg-emerald-50 border-emerald-200">
+          <Badge variant="success" className="w-fit">
             <ShieldCheck className="w-3.5 h-3.5 mr-1" />
             Pembayaran Aman Terverifikasi
           </Badge>
         </div>
 
         {error ? (
-          <div className="mb-6 p-4 rounded-[8px] bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+          <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         ) : null}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Form & Selections (7 Cols) */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Step 1: Pilih Paket */}
+            {/* Step 1 */}
             <Card className="p-0 overflow-hidden">
-              <CardHeader className="px-5 py-4 border-b border-[#E8E8EC]">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm font-bold flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-[#6366F1] text-white text-[11px] font-bold flex items-center justify-center">
-                      1
-                    </span>
-                    <span>Pilihan Paket</span>
-                  </CardTitle>
-                </div>
+              <CardHeader className="px-5 py-4 border-b border-sage-100">
+                <CardTitle className="text-sm font-bold flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-sage-600 text-white text-[11px] font-bold flex items-center justify-center">
+                    1
+                  </span>
+                  <span>Pilihan Paket</span>
+                </CardTitle>
               </CardHeader>
               <CardContent className="p-5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -813,28 +779,27 @@ function CheckoutPageContent() {
                         key={p.id}
                         type="button"
                         onClick={() => setSelectedPlanId(p.id)}
-                        className={`text-left p-3.5 rounded-[10px] border transition-all cursor-pointer flex sm:flex-col justify-between items-center sm:items-stretch gap-3 ${
+                        className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex sm:flex-col justify-between items-center sm:items-stretch gap-3 ${
                           isSelected
-                            ? "border-[#6366F1] bg-indigo-50/40 ring-1 ring-[#6366F1] shadow-xs"
-                            : "border-[#E8E8EC] hover:border-zinc-300 bg-white"
+                            ? "border-sage-600 bg-sage-50/70 ring-1 ring-sage-600 shadow-card"
+                            : "border-sage-200 hover:border-sage-300 bg-white"
                         }`}
                       >
                         <div className="min-w-0 flex-1">
-                          <span className="font-bold text-xs sm:text-sm text-[#0A0A0A] block">{p.name}</span>
-                          <div className="mt-1 font-extrabold text-sm sm:text-base text-[#0A0A0A]">
+                          <span className="font-bold text-xs sm:text-sm text-ink block">{p.name}</span>
+                          <div className="mt-1 font-extrabold text-sm sm:text-base text-ink">
                             {formatRupiah(p.price)}
                           </div>
-                          <div className="mt-1 text-[10px] sm:text-[11px] text-[#6B6B6B]">
+                          <div className="mt-1 text-[10px] sm:text-[11px] text-muted-text">
                             {p.course_limit} Matkul • {p.task_limit} Tugas
                           </div>
                         </div>
 
-                        {/* Perfectly centered radio/checkmark indicator */}
                         <div
                           className={`w-5 h-5 rounded-full border shrink-0 flex items-center justify-center transition-all sm:self-end ${
                             isSelected
-                              ? "border-[#6366F1] bg-[#6366F1] text-white shadow-xs"
-                              : "border-zinc-300 bg-white"
+                              ? "border-sage-600 bg-sage-600 text-white"
+                              : "border-sage-300 bg-white"
                           }`}
                         >
                           {isSelected ? <Check className="w-3 h-3 text-white stroke-[2.5]" /> : null}
@@ -846,11 +811,11 @@ function CheckoutPageContent() {
               </CardContent>
             </Card>
 
-            {/* Step 2: Pilih Metode Pembayaran */}
+            {/* Step 2 */}
             <Card className="p-0 overflow-hidden">
-              <CardHeader className="px-5 py-4 border-b border-[#E8E8EC]">
+              <CardHeader className="px-5 py-4 border-b border-sage-100">
                 <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-[#6366F1] text-white text-[11px] font-bold flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-sage-600 text-white text-[11px] font-bold flex items-center justify-center">
                     2
                   </span>
                   <span>Metode Pembayaran</span>
@@ -868,19 +833,19 @@ function CheckoutPageContent() {
                     <div
                       key={pm.id}
                       onClick={() => setSelectedMethodId(pm.id)}
-                      className={`p-3.5 sm:p-4 rounded-[10px] border cursor-pointer transition-all ${
+                      className={`p-3.5 sm:p-4 rounded-2xl border cursor-pointer transition-all ${
                         isSelected
-                          ? "border-[#6366F1] bg-indigo-50/20 ring-1 ring-[#6366F1]"
-                          : "border-[#E8E8EC] hover:border-zinc-300 bg-white"
+                          ? "border-sage-600 bg-sage-50/50 ring-1 ring-sage-600"
+                          : "border-sage-200 hover:border-sage-300 bg-white"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-3 min-w-0 flex-1">
                           <div
-                            className={`w-9 h-9 rounded-[8px] flex items-center justify-center shrink-0 ${
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                               isBank
-                                ? "bg-blue-50 text-blue-600 border border-blue-100"
-                                : "bg-purple-50 text-purple-600 border border-purple-100"
+                                ? "bg-sage-100 text-sage-700"
+                                : "bg-cream text-sage-700"
                             }`}
                           >
                             {isBank ? (
@@ -890,10 +855,10 @@ function CheckoutPageContent() {
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="font-semibold text-xs sm:text-sm text-[#0A0A0A] truncate">
+                            <div className="font-bold text-xs sm:text-sm text-ink truncate">
                               {pm.name}
                             </div>
-                            <div className="text-[11px] text-[#6B6B6B] truncate">
+                            <div className="text-[11px] text-muted-text truncate">
                               {isBank
                                 ? `${pm.bank_name || "Bank"} • a/n ${pm.account_name || "-"}`
                                 : "Semua E-Wallet & Mobile Banking"}
@@ -902,20 +867,18 @@ function CheckoutPageContent() {
                         </div>
 
                         <div className="flex items-center gap-2.5 shrink-0">
-                          <div className="text-right">
-                            <span className="text-[11px] font-medium text-[#6B6B6B] whitespace-nowrap">
-                              {pm.fee_type === "fixed" && pm.fee_fixed === 0
-                                ? "Bebas Biaya"
-                                : pm.fee_type === "fixed"
-                                ? `+${formatRupiah(pm.fee_fixed)}`
-                                : `+${pm.fee_percentage}%`}
-                            </span>
-                          </div>
+                          <span className="text-[11px] font-semibold text-muted-text whitespace-nowrap">
+                            {pm.fee_type === "fixed" && pm.fee_fixed === 0
+                              ? "Bebas Biaya"
+                              : pm.fee_type === "fixed"
+                              ? `+${formatRupiah(pm.fee_fixed)}`
+                              : `+${pm.fee_percentage}%`}
+                          </span>
                           <div
                             className={`w-5 h-5 rounded-full border shrink-0 flex items-center justify-center transition-all ${
                               isSelected
-                                ? "border-[#6366F1] bg-[#6366F1] text-white shadow-xs"
-                                : "border-zinc-300 bg-white"
+                                ? "border-sage-600 bg-sage-600 text-white"
+                                : "border-sage-300 bg-white"
                             }`}
                           >
                             {isSelected ? <Check className="w-3 h-3 text-white stroke-[2.5]" /> : null}
@@ -923,20 +886,19 @@ function CheckoutPageContent() {
                         </div>
                       </div>
 
-                      {/* Detail Rekening / QRIS ketika dipilih */}
                       {isSelected ? (
-                        <div className="mt-3.5 pt-3.5 border-t border-indigo-100/70 text-xs">
+                        <div className="mt-3.5 pt-3.5 border-t border-sage-200/70 text-xs">
                           {isBank ? (
-                            <div className="bg-white p-3 rounded-[8px] border border-zinc-200 flex items-center justify-between gap-3">
+                            <div className="bg-white p-3 rounded-xl border border-sage-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                               <div className="min-w-0 flex-1">
-                                <div className="text-[10px] text-[#9C9C9C] uppercase font-semibold">
+                                <div className="text-[10px] text-muted-text uppercase font-bold">
                                   Nomor Rekening {pm.bank_name}
                                 </div>
-                                <div className="font-mono font-bold text-sm text-[#0A0A0A] mt-0.5 tracking-wide">
+                                <div className="font-mono font-bold text-sm text-ink mt-0.5 tracking-wide break-all">
                                   {pm.account_number}
                                 </div>
-                                <div className="text-[11px] text-[#6B6B6B]">
-                                  Atas Nama: <strong>{pm.account_name}</strong>
+                                <div className="text-[11px] text-muted-text">
+                                  Atas Nama: <strong className="text-ink">{pm.account_name}</strong>
                                 </div>
                               </div>
                               <Button
@@ -946,7 +908,7 @@ function CheckoutPageContent() {
                                   e.stopPropagation();
                                   handleCopyText("pm_account", pm.account_number || "");
                                 }}
-                                className="flex items-center gap-1 shrink-0"
+                                className="shrink-0 w-full sm:w-auto"
                               >
                                 {copiedKey === "pm_account" ? (
                                   <>
@@ -962,22 +924,22 @@ function CheckoutPageContent() {
                               </Button>
                             </div>
                           ) : (
-                            <div className="bg-white p-3 rounded-[8px] border border-zinc-200 flex flex-col items-center justify-center text-center">
+                            <div className="bg-white p-3 rounded-xl border border-sage-200/70 flex flex-col items-center justify-center text-center">
                               {pm.qris_image_url ? (
                                 <img
                                   src={pm.qris_image_url}
                                   alt="QRIS Barcode"
-                                  className="w-44 h-44 object-contain rounded-[6px] border border-zinc-100 mb-2"
+                                  className="w-44 h-44 object-contain rounded-xl border border-sage-100 mb-2"
                                 />
                               ) : (
-                                <div className="w-36 h-36 bg-zinc-100 rounded-[6px] flex items-center justify-center text-zinc-400 mb-2">
+                                <div className="w-36 h-36 bg-sage-100 rounded-xl flex items-center justify-center text-sage-500 mb-2">
                                   <QrCode className="w-12 h-12" />
                                 </div>
                               )}
-                              <div className="font-semibold text-xs text-[#0A0A0A]">
-                                {pm.account_name || "Task Reminder Official"}
+                              <div className="font-bold text-xs text-ink">
+                                {pm.account_name || "Taskly Official"}
                               </div>
-                              <div className="text-[11px] text-[#6B6B6B] mt-0.5">
+                              <div className="text-[11px] text-muted-text mt-0.5">
                                 Pindai QRIS ini melalui aplikasi m-banking atau e-wallet Anda.
                               </div>
                             </div>
@@ -991,34 +953,34 @@ function CheckoutPageContent() {
             </Card>
           </div>
 
-          {/* Right Column: Order Summary (5 Cols) */}
-          <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-20">
-            <Card className="p-0 overflow-hidden border-[#E8E8EC] shadow-sm">
-              <CardHeader className="px-5 py-4 border-b border-[#E8E8EC]">
-                <CardTitle className="text-base font-bold">Ringkasan Pembayaran</CardTitle>
+          {/* Order Summary */}
+          <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-24">
+            <Card className="p-0 overflow-hidden">
+              <CardHeader className="px-5 py-4 border-b border-sage-100">
+                <CardTitle className="text-base font-extrabold">Ringkasan Pembayaran</CardTitle>
               </CardHeader>
               <CardContent className="p-5 space-y-4">
                 {selectedPlan ? (
-                  <div className="p-3.5 rounded-[8px] bg-zinc-50 border border-zinc-200/60">
+                  <div className="p-3.5 rounded-2xl bg-sage-50 border border-sage-200/70">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-sm text-[#0A0A0A]">
+                      <span className="font-bold text-sm text-ink">
                         Paket {selectedPlan.name}
                       </span>
                       <Badge variant="outline" className="text-xs">
                         1 Bulan
                       </Badge>
                     </div>
-                    <ul className="mt-2.5 space-y-1.5 text-[11px] text-[#6B6B6B]">
+                    <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-text">
                       <li className="flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <Check className="w-3.5 h-3.5 text-sage-600" />
                         <span>Maksimal {selectedPlan.course_limit} Mata Kuliah</span>
                       </li>
                       <li className="flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <Check className="w-3.5 h-3.5 text-sage-600" />
                         <span>Maksimal {selectedPlan.task_limit} Tugas Aktif</span>
                       </li>
                       <li className="flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <Check className="w-3.5 h-3.5 text-sage-600" />
                         <span>Maksimal {selectedPlan.notification_limit} Pengingat WhatsApp</span>
                       </li>
                     </ul>
@@ -1026,20 +988,20 @@ function CheckoutPageContent() {
                 ) : null}
 
                 <div className="space-y-2 text-xs">
-                  <div className="flex justify-between text-[#6B6B6B]">
+                  <div className="flex justify-between text-muted-text">
                     <span>Harga Paket</span>
-                    <span className="font-medium text-[#0A0A0A]">{formatRupiah(subtotal)}</span>
+                    <span className="font-semibold text-ink">{formatRupiah(subtotal)}</span>
                   </div>
-                  <div className="flex justify-between text-[#6B6B6B]">
+                  <div className="flex justify-between text-muted-text">
                     <span>Biaya Layanan</span>
-                    <span className="font-medium text-[#0A0A0A]">
+                    <span className="font-semibold text-ink">
                       {feeAmount === 0 ? "Gratis (Rp 0)" : formatRupiah(feeAmount)}
                     </span>
                   </div>
 
-                  <div className="pt-3 border-t border-[#E8E8EC] flex justify-between items-baseline">
-                    <span className="text-sm font-bold text-[#0A0A0A]">Total Pembayaran</span>
-                    <span className="text-lg font-extrabold text-[#6366F1]">
+                  <div className="pt-3 border-t border-sage-100 flex justify-between items-baseline">
+                    <span className="text-sm font-bold text-ink">Total Pembayaran</span>
+                    <span className="text-lg font-extrabold text-sage-700">
                       {formatRupiah(totalAmount)}
                     </span>
                   </div>
@@ -1050,18 +1012,18 @@ function CheckoutPageContent() {
                     onClick={handleCreateCheckout}
                     isLoading={submitting}
                     disabled={!selectedPlanId || !selectedMethodId || submitting}
-                    className="w-full h-11 text-sm font-bold"
+                    className="w-full h-11 text-sm"
                   >
                     Bayar Sekarang • {formatRupiah(totalAmount)}
                   </Button>
                 </div>
 
-                <div className="p-3 rounded-[6px] bg-amber-50 border border-amber-200/70 text-[11px] text-amber-800 space-y-1">
-                  <div className="font-semibold flex items-center gap-1">
+                <div className="p-3.5 rounded-2xl bg-cream border border-sage-200/70 text-[11px] text-sage-800 space-y-1">
+                  <div className="font-bold flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5" />
                     <span>Batas Waktu: 24 Jam</span>
                   </div>
-                  <p className="leading-relaxed">
+                  <p className="leading-relaxed text-muted-text">
                     Setelah klik bayar, instruksi nomor rekening / QRIS dan formulir unggah bukti transfer akan langsung ditampilkan di halaman ini.
                   </p>
                 </div>
@@ -1078,7 +1040,7 @@ export default function CheckoutPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-[70vh] flex items-center justify-center text-sm text-[#9C9C9C]">
+        <div className="min-h-[70vh] flex items-center justify-center text-sm text-muted-text bg-cloud">
           Menyiapkan checkout...
         </div>
       }

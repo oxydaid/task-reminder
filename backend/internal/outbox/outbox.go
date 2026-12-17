@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,6 +28,7 @@ type OutboxMessage struct {
 type Service struct {
 	db *database.DB
 	wa *whatsapp.Service
+	mu sync.Mutex // one delivery at a time, so a message is never sent twice
 }
 
 func NewService(db *database.DB, wa *whatsapp.Service) *Service {
@@ -64,6 +66,9 @@ func (s *Service) Enqueue(recipientPhone, messageText, mediaPath, dedupKey strin
 
 // DeliverOne attempts sending a single message by ID
 func (s *Service) DeliverOne(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	var m OutboxMessage
 	var sentAt sql.NullString
 	err := s.db.QueryRow(`
@@ -93,7 +98,7 @@ func (s *Service) DeliverOne(id string) error {
 	nowStr := time.Now().UTC().Format(time.RFC3339)
 	m.AttemptCount++
 
-	sendErr := s.wa.SendMessage(m.RecipientPhone, m.MessageText)
+	sendErr := s.wa.SendMessage(m.RecipientPhone, m.MessageText, m.ID)
 	if sendErr != nil {
 		_, _ = s.db.Exec(`
 			UPDATE message_outbox

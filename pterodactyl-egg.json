@@ -1,6 +1,6 @@
 {
   "name": "Task Reminder",
-  "description": "Task Reminder - Aplikasi pengelolaan tugas kuliah dengan notifikasi WhatsApp otomatis (Next.js + Go + whatsmeow)",
+  "description": "Task Reminder - Aplikasi pengelolaan tugas kuliah dengan notifikasi WhatsApp otomatis (Next.js + Go + GOWA)",
   "author": "Task Reminder Team",
   "version": "2.0.0",
   "docker_image": "ghcr.io/parkervcp/yolks:node_20",
@@ -46,13 +46,40 @@
       "rules": "required"
     },
     {
-      "name": "WhatsApp Store Path",
-      "description": "Path file database sesi WhatsApp whatsmeow (volume persisten)",
-      "env_variable": "WHATSAPP_STORE_PATH",
-      "default_value": "/app/data/whatsapp.sqlite",
+      "name": "Frontend URL",
+      "description": "Alamat web untuk tautan reset password",
+      "env_variable": "FRONTEND_URL",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "nullable|string"
+    },
+    {
+      "name": "GOWA URL",
+      "description": "Alamat server GOWA",
+      "env_variable": "GOWA_URL",
+      "default_value": "https://gowa.oxyda.my.id",
       "user_viewable": true,
       "user_editable": true,
       "rules": "required"
+    },
+    {
+      "name": "GOWA Username",
+      "description": "Username Basic Auth GOWA",
+      "env_variable": "GOWA_USERNAME",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "nullable|string"
+    },
+    {
+      "name": "GOWA Password",
+      "description": "Password Basic Auth GOWA",
+      "env_variable": "GOWA_PASSWORD",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "nullable|string"
     },
     {
       "name": "Admin Phone",
@@ -67,7 +94,7 @@
       "name": "Admin Password",
       "description": "Password admin awal",
       "env_variable": "ADMIN_PASSWORD",
-      "default_value": "adminpassword123",
+      "default_value": "",
       "user_viewable": true,
       "user_editable": true,
       "rules": "required|string|min:6"

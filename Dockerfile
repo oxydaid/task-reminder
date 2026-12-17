@@ -1,7 +1,7 @@
 # -------------------------------------------------------------
 # Stage 1: Build Go Backend
 # -------------------------------------------------------------
-FROM golang:1.24-alpine AS backend-builder
+FROM golang:1.27-alpine AS backend-builder
 
 WORKDIR /build
 COPY backend/go.mod backend/go.sum ./
@@ -44,35 +44,33 @@ RUN apk update && apk upgrade --no-cache && \
     apk add --no-cache dumb-init sqlite tzdata ca-certificates && \
     npm install -g pnpm@12.11.2
 
-# Create non-root user for principle of least privilege
-RUN addgroup -g 1000 -S appuser && \
-    adduser -S -u 1000 -G appuser appuser
+# Runs as the non-root "node" user (uid 1000) that the base image already has
 
 # Copy Go binary
-COPY --from=backend-builder --chown=appuser:appuser /build/bin/server /app/bin/server
+COPY --from=backend-builder --chown=node:node /build/bin/server /app/bin/server
 
 # Copy Frontend files and dependencies
-COPY --from=frontend-builder --chown=appuser:appuser /app/node_modules ./node_modules
-COPY --from=frontend-builder --chown=appuser:appuser /app/frontend/.next ./frontend/.next
-COPY --from=frontend-builder --chown=appuser:appuser /app/frontend/public ./frontend/public
-COPY --from=frontend-builder --chown=appuser:appuser /app/frontend/package.json ./frontend/
-COPY --from=frontend-builder --chown=appuser:appuser /app/frontend/next.config.mjs ./frontend/
-COPY --from=frontend-builder --chown=appuser:appuser /app/package.json ./package.json
+COPY --from=frontend-builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=frontend-builder --chown=node:node /app/frontend/node_modules ./frontend/node_modules
+COPY --from=frontend-builder --chown=node:node /app/frontend/.next ./frontend/.next
+COPY --from=frontend-builder --chown=node:node /app/frontend/public ./frontend/public
+COPY --from=frontend-builder --chown=node:node /app/frontend/package.json ./frontend/
+COPY --from=frontend-builder --chown=node:node /app/frontend/next.config.mjs ./frontend/
+COPY --from=frontend-builder --chown=node:node /app/package.json ./package.json
 
-COPY --chown=appuser:appuser entrypoint.sh ./entrypoint.sh
+COPY --chown=node:node entrypoint.sh ./entrypoint.sh
 RUN chmod +x ./entrypoint.sh /app/bin/server
 
 # Persistent data directory
-RUN mkdir -p /app/data && chown -R appuser:appuser /app/data
+RUN mkdir -p /app/data && chown -R node:node /app/data
 
-USER appuser
+USER node
 
 ENV NODE_ENV=production
 ENV NODE_OPTIONS="--max-old-space-size=512 --no-deprecation"
 ENV PORT=3000
 ENV BACKEND_PORT=8080
 ENV DATABASE_PATH=/app/data/task-reminder.sqlite
-ENV WHATSAPP_STORE_PATH=/app/data/whatsapp.sqlite
 ENV APP_TIMEZONE=Asia/Jakarta
 
 EXPOSE 3000

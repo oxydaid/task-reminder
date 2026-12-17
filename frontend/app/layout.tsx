@@ -1,34 +1,39 @@
 import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/context/AuthContext";
-import { Navbar } from "@/components/Navbar";
-import { BottomNav } from "@/components/BottomNav";
-import "./globals.css";
-import { Geist } from "next/font/google";
+import { AppShell } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
+import "./globals.css";
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "Task Reminder — Pengingat Tugas Kuliah Otomatis via WhatsApp",
-  description: "Aplikasi pengingat tenggat tugas kuliah praktis dengan notifikasi otomatis langsung ke WhatsApp.",
+  title: "Taskly — Pengingat Tugas Kuliah Otomatis via WhatsApp",
+  description:
+    "Kelola tugas kuliah, pantau deadline, dan dapatkan pengingat otomatis melalui WhatsApp agar tidak ada tugas yang terlewat.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/favicon.svg",
     apple: "/icons/icon-192x192.svg",
   },
   openGraph: {
-    title: "Task Reminder — Pengingat Tugas Kuliah Otomatis via WhatsApp",
-    description: "Catat tugas kuliah, kelola deadline, dan dapatkan notifikasi WhatsApp otomatis sebelum tugas terlambat.",
+    title: "Taskly — Pengingat Tugas Kuliah Otomatis via WhatsApp",
+    description:
+      "Catat tugas kuliah, kelola deadline, dan dapatkan notifikasi WhatsApp otomatis sebelum tugas terlambat.",
     type: "website",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#6366F1",
+  themeColor: "#7C8B7D",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export default function RootLayout({
@@ -37,12 +42,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id" className={cn("font-sans", geist.variable)}>
-      <body className="min-h-screen bg-[#FAFAFA] text-[#0A0A0A] flex flex-col">
+    <html lang="id" className={cn(plusJakartaSans.variable, plusJakartaSans.className, "font-sans")}>
+      <body className="min-h-screen bg-cloud text-ink antialiased flex flex-col">
         <AuthProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <BottomNav />
+          <AppShell>{children}</AppShell>
           <Toaster
             position="top-right"
             expand={true}
@@ -50,7 +53,7 @@ export default function RootLayout({
             closeButton
             duration={3500}
             visibleToasts={4}
-            offset={{ top: "72px", right: "20px" }}
+            offset={{ top: "76px", right: "20px" }}
             mobileOffset={{ top: "72px", left: "16px", right: "16px" }}
           />
         </AuthProvider>

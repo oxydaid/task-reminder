@@ -17,7 +17,7 @@ import (
 )
 
 func main() {
-	log.Println("=== Starting Task Reminder Backend (Go + Fiber + whatsmeow) ===")
+	log.Println("=== Starting Task Reminder Backend (Go + Fiber + GOWA) ===")
 
 	port := os.Getenv("BACKEND_PORT")
 	if port == "" {
@@ -32,19 +32,9 @@ func main() {
 		dbPath = "./data/task-reminder.sqlite"
 	}
 
-	waStorePath := os.Getenv("WHATSAPP_STORE_PATH")
-	if waStorePath == "" {
-		waStorePath = "./data/whatsapp.sqlite"
-	}
-
 	uploadsDir := os.Getenv("UPLOADS_DIR")
 	if uploadsDir == "" {
 		uploadsDir = "./data/uploads"
-	}
-
-	corsOrigin := os.Getenv("CORS_ORIGIN")
-	if corsOrigin == "" {
-		corsOrigin = "*"
 	}
 
 	// 1. Initialize SQLite Database
@@ -55,21 +45,10 @@ func main() {
 	defer db.Close()
 	log.Printf("SQLite database initialized at: %s", dbPath)
 
-	// 2. Initialize WhatsApp Service (whatsmeow)
-	waSvc, err := whatsapp.NewService(waStorePath)
+	// 2. WhatsApp gateway (GOWA)
+	waSvc, err := whatsapp.NewService(db)
 	if err != nil {
-		log.Printf("[Warning] Failed to initialize whatsmeow store: %v", err)
-	} else {
-		defer waSvc.Close()
-		// Try autoconnect if previous session exists
-		go func() {
-			time.Sleep(1 * time.Second)
-			if err := waSvc.AutoConnect(); err != nil {
-				log.Printf("[WhatsApp] Autoconnect info: %v", err)
-			} else {
-				log.Println("[WhatsApp] Autoconnect attempt finished")
-			}
-		}()
+		log.Printf("[Warning] WhatsApp gateway: %v", err)
 	}
 
 	// 3. Initialize Outbox and Subscription Services
@@ -78,9 +57,10 @@ func main() {
 
 	// 4. Initialize Auth Service
 	authSvc := auth.NewService(db, outboxSvc)
+	authSvc.SendCode = func(phone, text string) error { return waSvc.SendMessage(phone, text, "") }
 
 	// 5. Initialize Scheduler (Deadline Reminders + Outbox Processor + Subscription Expirations)
-	scheduler := reminders.NewScheduler(db, waSvc, outboxSvc, subSvc)
+	scheduler := reminders.NewScheduler(db, outboxSvc, subSvc)
 	scheduler.Start()
 	defer scheduler.Stop()
 
@@ -92,7 +72,6 @@ func main() {
 		OutboxSvc:      outboxSvc,
 		SubSvc:         subSvc,
 		Scheduler:      scheduler,
-		AllowedOrigins: corsOrigin,
 		UploadsDir:     uploadsDir,
 	})
 

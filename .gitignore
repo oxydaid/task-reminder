@@ -10,9 +10,8 @@ build
 
 # Environment files
 .env
-.env.local
-.env.production
-.env.development
+.env.*
+!.env.example
 
 # Database
 *.sqlite
@@ -21,10 +20,6 @@ build
 *.sqlite-shm
 *.sqlite-wal
 data/
-
-# WhatsApp session data
-whatsapp-auth
-data/whatsapp-auth
 
 # Logs
 logs
@@ -54,6 +49,7 @@ coverage
 .cache
 .temp
 tmp
+*.bak
 
 # Next.js & Go build
 .next
@@ -64,3 +60,4 @@ bin/
 # Agent artifacts
 .agents/
 skills-lock.json
+.claude/settings.local.json

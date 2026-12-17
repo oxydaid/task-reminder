@@ -3,8 +3,9 @@
 import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, XCircle, ArrowRight, ShieldCheck, RefreshCw } from "lucide-react";
+import { CheckCircle2, XCircle, ArrowRight, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 
@@ -38,29 +39,28 @@ function VerifyAccountPageContent() {
   }, [token]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[#FAFAFA]">
-      <div className="w-full max-w-sm">
-        {/* Brand header */}
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg text-[#0A0A0A]">
-            <div className="w-8 h-8 rounded-[8px] bg-[#6366F1] flex items-center justify-center text-white">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-            <span>Task Reminder</span>
-          </Link>
-          <p className="mt-2 text-xs text-[#6B6B6B]">Verifikasi Akun WhatsApp Anda</p>
+    <div className="relative min-h-screen flex items-center justify-center p-4 sm:p-6 bg-cream overflow-hidden">
+      <div className="absolute inset-0 dot-pattern opacity-40" />
+      <div className="hero-glow absolute inset-0" />
+
+      <div className="relative w-full max-w-sm">
+        <div className="text-center mb-7">
+          <BrandLogo href="/" size="lg" />
+          <p className="mt-2.5 text-xs text-muted-text">Verifikasi Akun WhatsApp Anda</p>
         </div>
 
-        <Card>
+        <Card className="border-white shadow-soft">
           <CardHeader className="text-center">
-            <CardTitle>Verifikasi Akun</CardTitle>
+            <CardTitle className="text-lg">Verifikasi Akun</CardTitle>
             <CardDescription>Status konfirmasi nomor WhatsApp</CardDescription>
           </CardHeader>
           <CardContent className="text-center py-4 space-y-4">
             {loading ? (
               <div className="py-6 space-y-3">
-                <RefreshCw className="w-8 h-8 text-[#6366F1] animate-spin mx-auto" />
-                <p className="text-xs text-[#6B6B6B]">Memverifikasi akun Anda, harap tunggu...</p>
+                <RefreshCw className="w-8 h-8 text-sage-600 animate-spin mx-auto" />
+                <p className="text-xs text-muted-text">
+                  Memverifikasi akun Anda, harap tunggu...
+                </p>
               </div>
             ) : success ? (
               <div className="space-y-4">
@@ -68,28 +68,28 @@ function VerifyAccountPageContent() {
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="font-bold text-sm text-[#0A0A0A]">Akun Berhasil Diverifikasi!</h3>
-                  <p className="text-xs text-[#6B6B6B] leading-relaxed">
+                  <h3 className="font-bold text-sm text-ink">Akun Berhasil Diverifikasi!</h3>
+                  <p className="text-xs text-muted-text leading-relaxed">
                     Nomor WhatsApp Anda telah terverifikasi secara resmi. Notifikasi tugas kuliah akan otomatis dikirimkan ke nomor ini.
                   </p>
                 </div>
                 <div className="pt-2">
                   <Link href="/login">
-                    <Button variant="primary" className="w-full text-xs font-bold">
+                    <Button variant="primary" className="w-full text-xs">
                       <span>Masuk ke Akun Anda</span>
-                      <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </Button>
                   </Link>
                 </div>
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto border border-red-200">
+                <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-200">
                   <XCircle className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="font-bold text-sm text-[#0A0A0A]">Verifikasi Gagal</h3>
-                  <p className="text-xs text-red-600 leading-relaxed">{error}</p>
+                  <h3 className="font-bold text-sm text-ink">Verifikasi Gagal</h3>
+                  <p className="text-xs text-rose-600 leading-relaxed">{error}</p>
                 </div>
                 <div className="pt-2">
                   <Link href="/login">
@@ -111,7 +111,7 @@ export default function VerifyAccountPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center p-4 bg-[#FAFAFA] text-xs text-[#9C9C9C]">
+        <div className="min-h-screen flex items-center justify-center p-4 bg-cream text-xs text-muted-text">
           Memverifikasi akun...
         </div>
       }

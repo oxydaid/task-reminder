@@ -7,14 +7,8 @@ import {
   Plus,
   Edit2,
   Trash2,
-  CheckCircle2,
-  XCircle,
   Upload,
-  ExternalLink,
   RefreshCw,
-  Copy,
-  Check,
-  AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { paymentMethodsApi, uploadsApi } from "@/lib/api";
@@ -22,7 +16,7 @@ import { PaymentMethod, PaymentMethodType, FeeType } from "@/types";
 import { formatRupiah } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -37,7 +31,6 @@ export default function AdminPaymentMethodsPage() {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Create / Edit modal state
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<{
@@ -199,79 +192,71 @@ export default function AdminPaymentMethodsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0A0A0A]">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
+            Administrator
+          </p>
+          <h1 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
             Metode Pembayaran Manual
           </h1>
-          <p className="text-xs sm:text-sm text-[#6B6B6B] mt-0.5">
+          <p className="text-xs sm:text-sm text-muted-text mt-1">
             Konfigurasi nomor rekening bank transfer, gambar barcode QRIS, dan aturan biaya layanan.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={openCreateModal}
-            className="flex items-center gap-1.5 font-semibold text-xs shadow-xs"
-          >
+          <Button variant="primary" size="sm" onClick={openCreateModal} className="text-xs">
             <Plus className="w-3.5 h-3.5" />
             <span>Tambah Metode</span>
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadData}
-            className="flex items-center gap-1 text-xs"
-          >
+          <Button variant="outline" size="sm" onClick={loadData} className="text-xs" aria-label="Segarkan">
             <RefreshCw className="w-3.5 h-3.5" />
           </Button>
         </div>
       </div>
 
-      {/* Payment Methods Grid */}
       {loading ? (
-        <div className="text-center py-16 text-xs text-[#9C9C9C]">
+        <div className="text-center py-16 text-xs text-muted-text">
           Memuat data metode pembayaran...
         </div>
       ) : !methods.length ? (
-        <div className="p-8 text-center rounded-[12px] bg-white border border-[#E8E8EC] space-y-3">
-          <CreditCard className="w-10 h-10 text-zinc-300 mx-auto" />
-          <div className="text-xs text-[#6B6B6B]">
+        <Card className="p-10 text-center space-y-3">
+          <CreditCard className="w-10 h-10 text-sage-400 mx-auto" />
+          <div className="text-xs text-muted-text">
             Belum ada metode pembayaran yang dikonfigurasi.
           </div>
           <Button size="sm" variant="primary" onClick={openCreateModal}>
             Tambah Sekarang
           </Button>
-        </div>
+        </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {methods.map((pm) => {
             const isBank = pm.type === "bank_transfer";
             return (
               <Card
                 key={pm.id}
-                className={`p-0 overflow-hidden flex flex-col justify-between transition-all ${
-                  !pm.is_active ? "opacity-60 bg-zinc-50" : ""
+                noPadding
+                className={`overflow-hidden flex flex-col justify-between transition-all ${
+                  !pm.is_active ? "opacity-65 bg-sage-50/40" : ""
                 }`}
               >
-                <div className="p-4 sm:p-5 space-y-3.5 flex-1">
+                <div className="p-5 sm:p-6 space-y-4 flex-1">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <div
-                        className={`w-10 h-10 rounded-[8px] flex items-center justify-center shrink-0 ${
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                           isBank
-                            ? "bg-blue-50 text-blue-600 border border-blue-100"
-                            : "bg-purple-50 text-purple-600 border border-purple-100"
+                            ? "bg-sage-100 text-sage-700"
+                            : "bg-cream text-sage-700"
                         }`}
                       >
                         {isBank ? <CreditCard className="w-5 h-5" /> : <QrCode className="w-5 h-5" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-bold text-sm text-[#0A0A0A] truncate">{pm.name}</h3>
-                        <div className="text-[11px] text-[#6B6B6B]">
+                        <h3 className="font-extrabold text-sm text-ink truncate">{pm.name}</h3>
+                        <div className="text-[11px] text-muted-text">
                           {isBank ? "Transfer Antar Bank" : "QRIS All Payment"}
                         </div>
                       </div>
@@ -282,28 +267,27 @@ export default function AdminPaymentMethodsPage() {
                     </Badge>
                   </div>
 
-                  {/* Details */}
                   {isBank ? (
-                    <div className="bg-zinc-50 p-3 rounded-[8px] border border-zinc-200/80 space-y-1 text-xs">
-                      <div className="text-[#6B6B6B] flex items-center justify-between">
-                        <span>Bank:</span>
-                        <strong className="text-[#0A0A0A]">{pm.bank_name || "-"}</strong>
+                    <div className="bg-sage-50/80 p-4 rounded-2xl border border-sage-200/60 space-y-1.5 text-xs">
+                      <div className="text-muted-text flex items-center justify-between gap-2">
+                        <span>Bank</span>
+                        <strong className="text-ink font-bold">{pm.bank_name || "-"}</strong>
                       </div>
-                      <div className="font-mono font-bold text-sm text-[#0A0A0A] tracking-wider py-0.5">
+                      <div className="font-mono font-extrabold text-base text-ink tracking-wider break-all">
                         {pm.account_number || "-"}
                       </div>
-                      <div className="text-[11px] text-[#6B6B6B]">
-                        Atas Nama: <strong className="text-[#0A0A0A]">{pm.account_name || "-"}</strong>
+                      <div className="text-[11px] text-muted-text">
+                        a.n. <strong className="text-ink">{pm.account_name || "-"}</strong>
                       </div>
                     </div>
                   ) : (
-                    <div className="bg-zinc-50 p-3 rounded-[8px] border border-zinc-200/80 flex items-center gap-3 text-xs">
+                    <div className="bg-sage-50/80 p-4 rounded-2xl border border-sage-200/60 flex items-center gap-3.5 text-xs">
                       {pm.qris_image_url ? (
                         <a
                           href={pm.qris_image_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="w-14 h-14 rounded bg-white border border-zinc-200 overflow-hidden shrink-0 block hover:opacity-80 transition-opacity"
+                          className="w-14 h-14 rounded-xl bg-white border border-sage-200 overflow-hidden shrink-0 block hover:opacity-80 transition-opacity"
                         >
                           <img
                             src={pm.qris_image_url}
@@ -312,43 +296,46 @@ export default function AdminPaymentMethodsPage() {
                           />
                         </a>
                       ) : (
-                        <div className="w-14 h-14 rounded bg-zinc-200 text-zinc-400 flex items-center justify-center shrink-0">
+                        <div className="w-14 h-14 rounded-xl bg-sage-200 text-sage-500 flex items-center justify-center shrink-0">
                           <QrCode className="w-6 h-6" />
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-xs text-[#0A0A0A] truncate">{pm.account_name || "QRIS Official"}</div>
-                        <div className="text-[10px] text-[#6B6B6B] mt-0.5">
+                        <div className="font-bold text-xs text-ink truncate">
+                          {pm.account_name || "QRIS Official"}
+                        </div>
+                        <div className="text-[11px] text-muted-text mt-0.5">
                           {pm.qris_image_url ? "Barcode QRIS Terpasang" : "Belum ada barcode QRIS"}
                         </div>
                       </div>
                     </div>
                   )}
 
-                  {/* Fee info */}
-                  <div className="pt-2 border-t border-[#E8E8EC] flex items-center justify-between text-xs text-[#6B6B6B]">
-                    <span>Biaya Layanan:</span>
-                    <span className="font-bold text-[#0A0A0A]">{getFeeDescription(pm)}</span>
+                  <div className="flex items-center justify-between text-xs text-muted-text">
+                    <span>Biaya Layanan</span>
+                    <span className="font-bold text-ink">{getFeeDescription(pm)}</span>
                   </div>
                 </div>
 
-                <div className="px-4 py-2.5 bg-zinc-50 border-t border-[#E8E8EC] flex items-center justify-between">
-                  <span className="text-[11px] text-[#9C9C9C]">Urutan #{pm.sort_order}</span>
+                <div className="px-5 py-3.5 bg-sage-50/70 border-t border-sage-100 flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-muted-text">
+                    Urutan #{pm.sort_order}
+                  </span>
                   <div className="flex gap-1">
                     <Button
                       variant="ghost"
                       size="xs"
                       onClick={() => openEditModal(pm)}
-                      className="text-xs text-[#6366F1]"
+                      className="text-xs text-sage-700"
                     >
-                      <Edit2 className="w-3.5 h-3.5 mr-1" />
-                      Ubah
+                      <Edit2 className="w-3.5 h-3.5" />
+                      <span>Ubah</span>
                     </Button>
                     <Button
                       variant="ghost"
                       size="xs"
                       onClick={() => setDeletingItem(pm)}
-                      className="text-xs text-red-600 hover:bg-red-50"
+                      className="text-xs text-rose-600 hover:bg-rose-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
@@ -361,10 +348,10 @@ export default function AdminPaymentMethodsPage() {
       )}
 
       {/* Create / Edit Dialog */}
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-w-lg">
+      <Dialog open={isOpen} onOpenChange={setIsOpen} maxWidth="max-w-lg">
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-base font-bold">
+            <DialogTitle className="text-base font-extrabold">
               {editingId ? "Ubah Metode Pembayaran" : "Tambah Metode Pembayaran Baru"}
             </DialogTitle>
             <DialogDescription className="text-xs">
@@ -373,9 +360,8 @@ export default function AdminPaymentMethodsPage() {
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4 py-2 text-xs">
-            {/* Type selector */}
-            <div className="space-y-1">
-              <label className="font-semibold text-[#0A0A0A]">Tipe Metode Pembayaran:</label>
+            <div className="space-y-1.5">
+              <label className="font-bold text-ink">Tipe Metode Pembayaran:</label>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -386,10 +372,10 @@ export default function AdminPaymentMethodsPage() {
                       name: prev.name || "Transfer Bank BCA",
                     }))
                   }
-                  className={`p-2.5 rounded-[8px] border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all ${
+                  className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${
                     formData.type === "bank_transfer"
-                      ? "border-[#6366F1] bg-indigo-50/50 text-[#6366F1]"
-                      : "border-[#E8E8EC] text-[#6B6B6B]"
+                      ? "border-sage-600 bg-sage-50 text-sage-800"
+                      : "border-sage-200 text-muted-text"
                   }`}
                 >
                   <CreditCard className="w-4 h-4" />
@@ -404,10 +390,10 @@ export default function AdminPaymentMethodsPage() {
                       name: prev.name || "QRIS All Payment",
                     }))
                   }
-                  className={`p-2.5 rounded-[8px] border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all ${
+                  className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${
                     formData.type === "qris"
-                      ? "border-[#6366F1] bg-indigo-50/50 text-[#6366F1]"
-                      : "border-[#E8E8EC] text-[#6B6B6B]"
+                      ? "border-sage-600 bg-sage-50 text-sage-800"
+                      : "border-sage-200 text-muted-text"
                   }`}
                 >
                   <QrCode className="w-4 h-4" />
@@ -416,78 +402,75 @@ export default function AdminPaymentMethodsPage() {
               </div>
             </div>
 
-            {/* Name */}
-            <div className="space-y-1">
-              <label className="font-semibold text-[#0A0A0A]">Nama Tampilan:</label>
+            <div className="space-y-1.5">
+              <label className="font-bold text-ink">Nama Tampilan:</label>
               <input
                 type="text"
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder="Misal: Bank BCA / QRIS GoPay, OVO, Dana"
-                className="w-full px-3 py-2 rounded-[6px] border border-[#E8E8EC] outline-none focus:border-[#6366F1] text-xs"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-sage-200 outline-none focus:border-sage-600 focus:ring-2 focus:ring-sage-600/20 text-base sm:text-xs"
               />
             </div>
 
-            {/* Bank Transfer specific fields */}
             {formData.type === "bank_transfer" ? (
-              <div className="p-3 rounded-[8px] bg-zinc-50 border border-zinc-200/80 space-y-3">
-                <div className="grid grid-cols-2 gap-2">
+              <div className="p-3.5 rounded-2xl bg-sage-50 border border-sage-200/70 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className="space-y-1">
-                    <label className="font-semibold text-[#0A0A0A]">Nama Bank:</label>
+                    <label className="font-bold text-ink">Nama Bank:</label>
                     <input
                       type="text"
                       value={formData.bank_name}
                       onChange={(e) => setFormData({ ...formData, bank_name: e.target.value })}
                       placeholder="BCA / Mandiri / BNI"
-                      className="w-full px-3 py-1.5 rounded-[6px] border border-[#E8E8EC] outline-none focus:border-[#6366F1] bg-white text-xs"
+                      className="w-full px-3 py-2 rounded-xl border border-sage-200 outline-none focus:border-sage-600 bg-white text-base sm:text-xs"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="font-semibold text-[#0A0A0A]">Nomor Rekening:</label>
+                    <label className="font-bold text-ink">Nomor Rekening:</label>
                     <input
                       type="text"
                       value={formData.account_number}
                       onChange={(e) => setFormData({ ...formData, account_number: e.target.value })}
                       placeholder="1234567890"
-                      className="w-full px-3 py-1.5 rounded-[6px] border border-[#E8E8EC] outline-none focus:border-[#6366F1] bg-white text-xs font-mono"
+                      className="w-full px-3 py-2 rounded-xl border border-sage-200 outline-none focus:border-sage-600 bg-white text-base sm:text-xs font-mono"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-semibold text-[#0A0A0A]">Atas Nama Rekening:</label>
+                  <label className="font-bold text-ink">Atas Nama Rekening:</label>
                   <input
                     type="text"
                     value={formData.account_name}
                     onChange={(e) => setFormData({ ...formData, account_name: e.target.value })}
                     placeholder="Nama Pemilik Rekening"
-                    className="w-full px-3 py-1.5 rounded-[6px] border border-[#E8E8EC] outline-none focus:border-[#6366F1] bg-white text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-sage-200 outline-none focus:border-sage-600 bg-white text-base sm:text-xs"
                   />
                 </div>
               </div>
             ) : (
-              /* QRIS specific fields */
-              <div className="p-3 rounded-[8px] bg-zinc-50 border border-zinc-200/80 space-y-3">
+              <div className="p-3.5 rounded-2xl bg-sage-50 border border-sage-200/70 space-y-3">
                 <div className="space-y-1">
-                  <label className="font-semibold text-[#0A0A0A]">Nama Merchant / Pemilik QRIS:</label>
+                  <label className="font-bold text-ink">Nama Merchant / Pemilik QRIS:</label>
                   <input
                     type="text"
                     value={formData.account_name}
                     onChange={(e) => setFormData({ ...formData, account_name: e.target.value })}
-                    placeholder="Task Reminder Official / Nama Anda"
-                    className="w-full px-3 py-1.5 rounded-[6px] border border-[#E8E8EC] outline-none focus:border-[#6366F1] bg-white text-xs"
+                    placeholder="Taskly Official / Nama Anda"
+                    className="w-full px-3 py-2 rounded-xl border border-sage-200 outline-none focus:border-sage-600 bg-white text-base sm:text-xs"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-semibold text-[#0A0A0A]">Gambar Barcode QRIS:</label>
+                  <label className="font-bold text-ink">Gambar Barcode QRIS:</label>
                   <div className="flex items-center gap-3">
                     {formData.qris_image_url ? (
                       <img
                         src={formData.qris_image_url}
                         alt="Preview QRIS"
-                        className="w-16 h-16 object-contain rounded border border-zinc-200 bg-white"
+                        className="w-16 h-16 object-contain rounded-xl border border-sage-200 bg-white"
                       />
                     ) : null}
                     <div className="flex-1">
@@ -506,10 +489,12 @@ export default function AdminPaymentMethodsPage() {
                         isLoading={uploadingQRIS}
                         className="text-xs"
                       >
-                        <Upload className="w-3.5 h-3.5 mr-1" />
-                        {formData.qris_image_url ? "Ganti Gambar QRIS" : "Unggah Gambar QRIS"}
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>
+                          {formData.qris_image_url ? "Ganti Gambar QRIS" : "Unggah Gambar QRIS"}
+                        </span>
                       </Button>
-                      <div className="text-[10px] text-[#9C9C9C] mt-1">
+                      <div className="text-[10px] text-muted-text mt-1">
                         Format PNG/JPG/WebP, maksimal 5MB.
                       </div>
                     </div>
@@ -518,16 +503,15 @@ export default function AdminPaymentMethodsPage() {
               </div>
             )}
 
-            {/* Fee Settings */}
             <div className="space-y-2">
-              <label className="font-semibold text-[#0A0A0A]">Aturan Biaya Layanan:</label>
-              <div className="grid grid-cols-3 gap-2">
+              <label className="font-bold text-ink">Aturan Biaya Layanan:</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div className="space-y-1">
-                  <span className="text-[11px] text-[#6B6B6B]">Tipe Biaya:</span>
+                  <span className="text-[11px] text-muted-text">Tipe Biaya:</span>
                   <select
                     value={formData.fee_type}
                     onChange={(e) => setFormData({ ...formData, fee_type: e.target.value as FeeType })}
-                    className="w-full px-2 py-1.5 rounded-[6px] border border-[#E8E8EC] bg-white text-xs"
+                    className="w-full px-2.5 py-2 rounded-xl border border-sage-200 bg-white text-base sm:text-xs"
                   >
                     <option value="fixed">Fixed (Nominal Rp)</option>
                     <option value="percentage">Persentase (%)</option>
@@ -536,51 +520,56 @@ export default function AdminPaymentMethodsPage() {
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-[11px] text-[#6B6B6B]">Biaya Tetap (Rp):</span>
+                  <span className="text-[11px] text-muted-text">Biaya Tetap (Rp):</span>
                   <input
                     type="number"
                     min="0"
                     value={formData.fee_fixed}
-                    onChange={(e) => setFormData({ ...formData, fee_fixed: parseInt(e.target.value) || 0 })}
-                    className="w-full px-2 py-1.5 rounded-[6px] border border-[#E8E8EC] text-xs"
+                    onChange={(e) =>
+                      setFormData({ ...formData, fee_fixed: parseInt(e.target.value) || 0 })
+                    }
+                    className="w-full px-2.5 py-2 rounded-xl border border-sage-200 text-base sm:text-xs"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-[11px] text-[#6B6B6B]">Biaya Persen (%):</span>
+                  <span className="text-[11px] text-muted-text">Biaya Persen (%):</span>
                   <input
                     type="number"
                     step="0.1"
                     min="0"
                     value={formData.fee_percentage}
-                    onChange={(e) => setFormData({ ...formData, fee_percentage: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-2 py-1.5 rounded-[6px] border border-[#E8E8EC] text-xs"
+                    onChange={(e) =>
+                      setFormData({ ...formData, fee_percentage: parseFloat(e.target.value) || 0 })
+                    }
+                    className="w-full px-2.5 py-2 rounded-xl border border-sage-200 text-base sm:text-xs"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Status & Sort Order */}
-            <div className="grid grid-cols-2 gap-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div className="space-y-1">
-                <label className="font-semibold text-[#0A0A0A]">Urutan Tampilan:</label>
+                <label className="font-bold text-ink">Urutan Tampilan:</label>
                 <input
                   type="number"
                   value={formData.sort_order}
-                  onChange={(e) => setFormData({ ...formData, sort_order: parseInt(e.target.value) || 1 })}
-                  className="w-full px-3 py-1.5 rounded-[6px] border border-[#E8E8EC] text-xs"
+                  onChange={(e) =>
+                    setFormData({ ...formData, sort_order: parseInt(e.target.value) || 1 })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-sage-200 text-base sm:text-xs"
                 />
               </div>
 
-              <div className="flex items-center gap-2 pt-5">
+              <div className="flex items-center gap-2 sm:pt-5">
                 <input
                   type="checkbox"
                   id="isActiveCheck"
                   checked={formData.is_active}
                   onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                  className="rounded border-zinc-300 text-[#6366F1] focus:ring-[#6366F1]"
+                  className="w-4 h-4 rounded accent-sage-600 cursor-pointer"
                 />
-                <label htmlFor="isActiveCheck" className="text-xs font-semibold text-[#0A0A0A] cursor-pointer">
+                <label htmlFor="isActiveCheck" className="text-xs font-bold text-ink cursor-pointer">
                   Aktifkan Metode Ini
                 </label>
               </div>
@@ -590,7 +579,7 @@ export default function AdminPaymentMethodsPage() {
               <Button type="button" variant="secondary" size="sm" onClick={() => setIsOpen(false)}>
                 Batal
               </Button>
-              <Button type="submit" variant="primary" size="sm" isLoading={submitting} className="font-semibold text-xs">
+              <Button type="submit" variant="primary" size="sm" isLoading={submitting}>
                 {editingId ? "Simpan Perubahan" : "Tambahkan Metode"}
               </Button>
             </DialogFooter>
@@ -598,7 +587,6 @@ export default function AdminPaymentMethodsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         open={Boolean(deletingItem)}
         onOpenChange={(open) => !open && setDeletingItem(null)}
@@ -606,7 +594,7 @@ export default function AdminPaymentMethodsPage() {
         description={
           <>
             Apakah Anda yakin ingin menghapus metode pembayaran{" "}
-            <strong className="text-[#0A0A0A]">{deletingItem?.name}</strong>? Jika metode sudah pernah digunakan pada transaksi, metode akan dinonaktifkan secara otomatis agar data historis tetap aman.
+            <strong className="text-ink">{deletingItem?.name}</strong>? Jika metode sudah pernah digunakan pada transaksi, metode akan dinonaktifkan secara otomatis agar data historis tetap aman.
           </>
         }
         confirmText="Hapus"

@@ -1,14 +1,11 @@
 package http
 
 import (
-	"net"
-	"net/url"
-	"os"
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/helmet"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/gofiber/fiber/v2/middleware/logger"
@@ -27,6 +24,7 @@ import (
 	"task-reminder/backend/internal/transactions"
 	"task-reminder/backend/internal/uploads"
 	"task-reminder/backend/internal/users"
+	"task-reminder/backend/internal/utils"
 	"task-reminder/backend/internal/whatsapp"
 )
 
@@ -37,7 +35,6 @@ type Config struct {
 	OutboxSvc      *outbox.Service
 	SubSvc         *subscriptions.Service
 	Scheduler      *reminders.Scheduler
-	AllowedOrigins string
 	UploadsDir     string
 }
 
@@ -63,14 +60,18 @@ func SetupRouter(cfg Config) *fiber.App {
 		Format: "[${time}] ${status} - ${latency} ${method} ${path}\n",
 	}))
 
-	app.Use(cors.New(cors.Config{
-		AllowOriginsFunc: func(origin string) bool {
-			return isAllowedOrigin(origin, cfg.AllowedOrigins)
-		},
-		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-Requested-With",
-		AllowMethods:     "GET, POST, HEAD, PUT, DELETE, PATCH, OPTIONS",
-		AllowCredentials: true,
-	}))
+	// CSRF: the web app is same-origin and no CORS headers are sent, so another
+	// site cannot add this header to a request that carries the user's cookie.
+	app.Use(func(c *fiber.Ctx) error {
+		switch c.Method() {
+		case fiber.MethodGet, fiber.MethodHead, fiber.MethodOptions:
+			return c.Next()
+		}
+		if c.Get("X-Requested-With") == "" && !strings.HasPrefix(c.Get("Authorization"), "Bearer ") {
+			return fiber.NewError(fiber.StatusForbidden, "Permintaan ditolak. Muat ulang halaman lalu coba lagi.")
+		}
+		return c.Next()
+	})
 
 	// Static uploads directory (proofs, qris, etc.)
 	uploadsDir := cfg.UploadsDir
@@ -131,9 +132,43 @@ func SetupRouter(cfg Config) *fiber.App {
 		},
 	})
 
+	// Per-account limit: the IP limiter trusts headers the caller can forge.
+	phoneLimiter := limiter.New(limiter.Config{
+		Max:        10,
+		Expiration: 1 * time.Minute,
+		KeyGenerator: func(c *fiber.Ctx) string {
+			var req struct {
+				Phone string `json:"whatsapp_number" form:"whatsapp_number"`
+			}
+			_ = c.BodyParser(&req)
+			phone, err := utils.NormalizePhoneNumber(req.Phone)
+			if err != nil {
+				return "invalid"
+			}
+			return phone
+		},
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"success": false,
+				"error": fiber.Map{
+					"code":    "RATE_LIMIT_EXCEEDED",
+					"message": "Terlalu banyak percobaan. Harap tunggu 1 menit sebelum mencoba kembali.",
+				},
+			})
+		},
+	})
+
+	// Every sign-up sends a WhatsApp message, so cap them across all callers.
+	// shortcut: a flood also blocks real sign-ups for a minute, add OTP or a captcha if it happens.
+	registerLimiter := limiter.New(limiter.Config{
+		Max:          20,
+		Expiration:   1 * time.Minute,
+		KeyGenerator: func(c *fiber.Ctx) string { return "all" },
+	})
+
 	// Auth routes
 	authGroup := api.Group("/auth")
-	authGroup.Post("/register", authLimiter, func(c *fiber.Ctx) error {
+	authGroup.Post("/register", authLimiter, registerLimiter, func(c *fiber.Ctx) error {
 		var req auth.RegisterRequest
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -141,24 +176,17 @@ func SetupRouter(cfg Config) *fiber.App {
 				"error":   fiber.Map{"code": "INVALID_BODY", "message": "Format data tidak valid"},
 			})
 		}
-		user, token, err := cfg.AuthSvc.Register(req)
-		if err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"success": false,
-				"error":   fiber.Map{"code": "REGISTER_FAILED", "message": err.Error()},
-			})
+		err := cfg.AuthSvc.Register(req)
+		if errors.Is(err, auth.ErrOTPRequired) {
+			return otpRequired(c)
 		}
-		auth.SetSessionCookie(c, token)
-		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-			"success": true,
-			"data": fiber.Map{
-				"user":  user,
-				"token": token,
-			},
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": "REGISTER_FAILED", "message": err.Error()},
 		})
 	})
 
-	authGroup.Post("/login", authLimiter, func(c *fiber.Ctx) error {
+	authGroup.Post("/login", authLimiter, phoneLimiter, func(c *fiber.Ctx) error {
 		var req auth.LoginRequest
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -167,6 +195,9 @@ func SetupRouter(cfg Config) *fiber.App {
 			})
 		}
 		user, token, err := cfg.AuthSvc.Login(req)
+		if errors.Is(err, auth.ErrOTPRequired) {
+			return otpRequired(c)
+		}
 		if err != nil {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"success": false,
@@ -176,10 +207,7 @@ func SetupRouter(cfg Config) *fiber.App {
 		auth.SetSessionCookie(c, token)
 		return c.JSON(fiber.Map{
 			"success": true,
-			"data": fiber.Map{
-				"user":  user,
-				"token": token,
-			},
+			"data":    fiber.Map{"user": user},
 		})
 	})
 
@@ -199,7 +227,7 @@ func SetupRouter(cfg Config) *fiber.App {
 		})
 	})
 
-	authGroup.Post("/forgot-password", authLimiter, func(c *fiber.Ctx) error {
+	authGroup.Post("/forgot-password", authLimiter, phoneLimiter, func(c *fiber.Ctx) error {
 		var req auth.ForgotPasswordRequest
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -207,11 +235,7 @@ func SetupRouter(cfg Config) *fiber.App {
 				"error":   fiber.Map{"code": "INVALID_BODY", "message": "Format data tidak valid"},
 			})
 		}
-		frontendURL := os.Getenv("FRONTEND_URL")
-		if frontendURL == "" {
-			frontendURL = c.Get("Origin")
-		}
-		_ = cfg.AuthSvc.ForgotPassword(req.WhatsAppNumber, frontendURL)
+		_ = cfg.AuthSvc.ForgotPassword(req.WhatsAppNumber)
 		return c.JSON(fiber.Map{
 			"success": true,
 			"message": "Jika nomor WhatsApp terdaftar, tautan reset password telah dikirimkan melalui WhatsApp.",
@@ -278,7 +302,7 @@ func SetupRouter(cfg Config) *fiber.App {
 				"error":   fiber.Map{"code": "INVALID_BODY", "message": "Format data tidak valid"},
 			})
 		}
-		if err := cfg.AuthSvc.ChangePassword(user.ID, req.CurrentPassword, req.NewPassword); err != nil {
+		if err := cfg.AuthSvc.ChangePassword(user.ID, req.CurrentPassword, req.NewPassword, c.Locals("sessionToken").(string)); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 				"success": false,
 				"error":   fiber.Map{"code": "PASSWORD_CHANGE_FAILED", "message": err.Error()},
@@ -336,8 +360,7 @@ func SetupRouter(cfg Config) *fiber.App {
 
 	// Admin WhatsApp
 	adminProtected.Get("/whatsapp/status", waHandler.GetStatus)
-	adminProtected.Post("/whatsapp/pair", waHandler.Pair)
-	adminProtected.Post("/whatsapp/logout", waHandler.Logout)
+	adminProtected.Put("/whatsapp/device", waHandler.UpdateDevice)
 
 	// Admin Users
 	adminProtected.Get("/users", usersHandler.List)
@@ -378,6 +401,10 @@ func SetupRouter(cfg Config) *fiber.App {
 	return app
 }
 
+func otpRequired(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{"success": true, "data": fiber.Map{"otp_required": true}})
+}
+
 func customErrorHandler(c *fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
 	if e, ok := err.(*fiber.Error); ok {
@@ -391,62 +418,4 @@ func customErrorHandler(c *fiber.Ctx, err error) error {
 			"message": err.Error(),
 		},
 	})
-}
-
-// isAllowedOrigin handles dynamic CORS checking for Cloudflare Tunnel, ZeroTier, LAN, and configured domains
-func isAllowedOrigin(origin string, customOrigins string) bool {
-	if origin == "" {
-		return true
-	}
-
-	trimmedOrigin := strings.TrimSpace(origin)
-	lowerOrigin := strings.ToLower(trimmedOrigin)
-
-	// If wildcard or empty, allow all origins dynamically
-	if customOrigins == "*" || customOrigins == "" {
-		return true
-	}
-
-	// Check against explicitly configured origins
-	for _, o := range strings.Split(customOrigins, ",") {
-		o = strings.TrimSpace(o)
-		if o == "" {
-			continue
-		}
-		if o == "*" || strings.EqualFold(o, trimmedOrigin) {
-			return true
-		}
-	}
-
-	// Always allow localhost / 127.0.0.1 (any port)
-	if strings.HasPrefix(lowerOrigin, "http://localhost") ||
-		strings.HasPrefix(lowerOrigin, "http://127.0.0.1") ||
-		strings.HasPrefix(lowerOrigin, "https://localhost") ||
-		strings.HasPrefix(lowerOrigin, "https://127.0.0.1") {
-		return true
-	}
-
-	// Always allow private / VPN IP ranges (ZeroTier, LAN, Docker)
-	u, err := url.Parse(lowerOrigin)
-	if err == nil {
-		host := u.Hostname()
-		ip := net.ParseIP(host)
-		if ip != nil {
-			if ip.IsPrivate() || ip.IsLoopback() {
-				return true
-			}
-			// Check CGNAT (100.64.0.0/10) used by ZeroTier / Tailscale
-			_, cgnatNet, _ := net.ParseCIDR("100.64.0.0/10")
-			if cgnatNet != nil && cgnatNet.Contains(ip) {
-				return true
-			}
-		}
-
-		// Cloudflare quick tunnel subdomains
-		if strings.HasSuffix(host, ".trycloudflare.com") {
-			return true
-		}
-	}
-
-	return false
 }

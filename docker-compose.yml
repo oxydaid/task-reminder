@@ -14,11 +14,14 @@ services:
       - PORT=3000
       - BACKEND_PORT=8080
       - DATABASE_PATH=/app/data/task-reminder.sqlite
-      - WHATSAPP_STORE_PATH=/app/data/whatsapp.sqlite
+      - GOWA_URL=${GOWA_URL:-https://gowa.oxyda.my.id}
+      - GOWA_USERNAME=${GOWA_USERNAME}
+      - GOWA_PASSWORD=${GOWA_PASSWORD}
       - APP_TIMEZONE=Asia/Jakarta
-      - CORS_ORIGIN=*
-      - ADMIN_PHONE=6281234567890
-      - ADMIN_PASSWORD=adminpassword123
+      - ADMIN_PHONE=${ADMIN_PHONE:-6281234567890}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - FRONTEND_URL=${FRONTEND_URL}
+      - ADMIN_OTP=${ADMIN_OTP:-false}
     volumes:
       - app_data:/app/data
     security_opt:

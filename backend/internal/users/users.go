@@ -235,10 +235,10 @@ func (h *Handler) Create(c *fiber.Ctx) error {
 		})
 	}
 
-	if len(req.Password) < 6 {
+	if len(req.Password) < auth.MinPasswordLength {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
-			"error": fiber.Map{"code": "VALIDATION_ERROR", "message": "Password minimal 6 karakter"},
+			"error": fiber.Map{"code": "VALIDATION_ERROR", "message": "Password minimal 8 karakter"},
 		})
 	}
 
@@ -371,8 +371,17 @@ func (h *Handler) Update(c *fiber.Ctx) error {
 
 	now := time.Now().UTC().Format(time.RFC3339)
 
+	// A short password used to be ignored silently while reporting success.
+	changePassword := req.Password != nil && *req.Password != ""
+	if changePassword && len(*req.Password) < auth.MinPasswordLength {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"error": fiber.Map{"code": "VALIDATION_ERROR", "message": "Password minimal 8 karakter"},
+		})
+	}
+
 	var res sql.Result
-	if req.Password != nil && len(*req.Password) >= 6 {
+	if changePassword {
 		hash, err := bcrypt.GenerateFromPassword([]byte(*req.Password), bcrypt.DefaultCost)
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -389,6 +398,15 @@ func (h *Handler) Update(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 				"success": false,
 				"error": fiber.Map{"code": "SERVER_ERROR", "message": "Gagal memperbarui pengguna: " + err.Error()},
+			})
+		}
+		_, _ = h.db.Exec("DELETE FROM verification_tokens WHERE user_id = ? AND token_type = 'password_reset'", targetID)
+		// Keeps only the admin's own session when they change their own password.
+		keep, _ := c.Locals("sessionToken").(string)
+		if _, err := h.db.Exec("DELETE FROM sessions WHERE user_id = ? AND session_token != ?", targetID, auth.HashToken(keep)); err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"success": false,
+				"error": fiber.Map{"code": "SERVER_ERROR", "message": "Password diganti, tetapi sesi lama gagal dihapus"},
 			})
 		}
 	} else {

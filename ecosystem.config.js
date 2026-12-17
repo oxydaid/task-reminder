@@ -51,7 +51,7 @@ const nextBinary = path.join(__dirname, "frontend", "node_modules", "next", "dis
 module.exports = {
   apps: [
     // -------------------------------------------------------------------------
-    // 1. Backend Service (Go Fiber + whatsmeow WhatsApp Gateway + SQLite)
+    // 1. Backend Service (Go Fiber + SQLite, WhatsApp via GOWA)
     // -------------------------------------------------------------------------
     {
       name: "task-reminder-backend",
@@ -70,11 +70,14 @@ module.exports = {
         PORT: BACKEND_PORT,
         BACKEND_PORT: BACKEND_PORT,
         DATABASE_PATH: process.env.DATABASE_PATH || envFile.DATABASE_PATH || "./data/task-reminder.sqlite",
-        WHATSAPP_STORE_PATH: process.env.WHATSAPP_STORE_PATH || envFile.WHATSAPP_STORE_PATH || "./data/whatsapp.sqlite",
+        GOWA_URL: process.env.GOWA_URL || envFile.GOWA_URL || "",
+        GOWA_USERNAME: process.env.GOWA_USERNAME || envFile.GOWA_USERNAME || "",
+        GOWA_PASSWORD: process.env.GOWA_PASSWORD || envFile.GOWA_PASSWORD || "",
         APP_TIMEZONE: process.env.APP_TIMEZONE || envFile.APP_TIMEZONE || "Asia/Jakarta",
-        CORS_ORIGIN: process.env.CORS_ORIGIN || envFile.CORS_ORIGIN || "*",
         ADMIN_PHONE: process.env.ADMIN_PHONE || envFile.ADMIN_PHONE || "6281234567890",
-        ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || envFile.ADMIN_PASSWORD || "adminpassword123",
+        ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || envFile.ADMIN_PASSWORD || "",
+        FRONTEND_URL: process.env.FRONTEND_URL || envFile.FRONTEND_URL || "",
+        ADMIN_OTP: process.env.ADMIN_OTP || envFile.ADMIN_OTP || "false",
       },
     },
 

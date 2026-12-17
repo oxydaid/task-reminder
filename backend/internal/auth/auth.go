@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
+	"math/big"
 	"os"
 	"strings"
 	"time"
@@ -49,6 +51,7 @@ type RegisterRequest struct {
 type LoginRequest struct {
 	WhatsAppNumber string `json:"whatsapp_number"`
 	Password       string `json:"password"`
+	OTP            string `json:"otp"`
 }
 
 type ChangePasswordRequest struct {
@@ -69,40 +72,63 @@ type VerifyRequest struct {
 	Token string `json:"token"`
 }
 
+// MinPasswordLength applies to new passwords; existing ones keep working.
+const MinPasswordLength = 8
+
+// dummyHash makes a login for an unknown number take as long as a wrong password.
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("no-such-user"), bcrypt.DefaultCost)
+
 type Service struct {
 	db     *database.DB
 	outbox *outbox.Service
+	// SendCode delivers a one-time code at once; it is never queued or stored in clear.
+	SendCode func(phone, text string) error
 }
+
+// ErrOTPRequired means the password was accepted and a code was sent to WhatsApp.
+var ErrOTPRequired = errors.New("masukkan kode OTP yang dikirim ke WhatsApp Anda")
 
 func NewService(db *database.DB, outboxSvc *outbox.Service) *Service {
 	return &Service{db: db, outbox: outboxSvc}
 }
 
-func (s *Service) Register(req RegisterRequest) (*User, string, error) {
+// Register creates an unverified account and sends its code; success is ErrOTPRequired.
+func (s *Service) Register(req RegisterRequest) error {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
-		return nil, "", errors.New("nama lengkap tidak boleh kosong")
+		return errors.New("nama lengkap tidak boleh kosong")
 	}
 
 	phone, err := utils.NormalizePhoneNumber(req.WhatsAppNumber)
 	if err != nil {
-		return nil, "", err
+		return err
 	}
 
-	if len(req.Password) < 6 {
-		return nil, "", errors.New("password minimal 6 karakter")
+	if len(req.Password) < MinPasswordLength {
+		return errors.New("password minimal 8 karakter")
 	}
 
 	// Check if phone already registered
 	var existingID string
-	err = s.db.QueryRow("SELECT id FROM users WHERE whatsapp_number = ?", phone).Scan(&existingID)
-	if err == nil && existingID != "" {
-		return nil, "", errors.New("nomor WhatsApp sudah terdaftar")
+	var verified int
+	err = s.db.QueryRow("SELECT id, is_verified FROM users WHERE whatsapp_number = ?", phone).Scan(&existingID, &verified)
+	exists := err == nil
+	if exists && verified == 1 {
+		return errors.New("nomor WhatsApp sudah terdaftar")
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return nil, "", errors.New("gagal memproses password")
+		return errors.New("gagal memproses password")
+	}
+
+	// Nobody has proven they own an unverified number, so a new sign-up replaces it.
+	if exists {
+		if _, err := s.db.Exec("UPDATE users SET name = ?, password_hash = ?, updated_at = ? WHERE id = ?",
+			name, string(hash), time.Now().UTC().Format(time.RFC3339), existingID); err != nil {
+			return err
+		}
+		return s.sendOTP(existingID, phone)
 	}
 
 	userID := uuid.New().String()
@@ -110,22 +136,22 @@ func (s *Service) Register(req RegisterRequest) (*User, string, error) {
 
 	tx, err := s.db.Begin()
 	if err != nil {
-		return nil, "", err
+		return err
 	}
 	defer tx.Rollback()
 
 	_, err = tx.Exec(`INSERT INTO users (id, name, whatsapp_number, password_hash, role, is_active, is_verified, verified_at, created_at, updated_at)
-		VALUES (?, ?, ?, ?, 'user', 1, 1, ?, ?, ?)`,
-		userID, name, phone, string(hash), now, now, now)
+		VALUES (?, ?, ?, ?, 'user', 1, 0, NULL, ?, ?)`,
+		userID, name, phone, string(hash), now, now)
 	if err != nil {
-		return nil, "", err
+		return err
 	}
 
 	// Default user settings
 	_, err = tx.Exec(`INSERT INTO user_settings (user_id, timezone, reminder_enabled, default_reminder_offset_minutes, updated_at)
 		VALUES (?, 'Asia/Jakarta', 1, 2880, ?)`, userID, now)
 	if err != nil {
-		return nil, "", err
+		return err
 	}
 
 	// Default subscription: Free
@@ -138,38 +164,74 @@ func (s *Service) Register(req RegisterRequest) (*User, string, error) {
 			subID, userID, freePlanID, now, now, now, now)
 	}
 
-	sessionToken, err := s.createSessionTx(tx, userID)
-	if err != nil {
-		return nil, "", err
-	}
-
 	if err := tx.Commit(); err != nil {
-		return nil, "", err
+		return err
 	}
 
-	user := &User{
-		ID:             userID,
-		Name:           name,
-		WhatsAppNumber: phone,
-		Role:           "user",
-		IsActive:       true,
-		IsVerified:     true,
-		VerifiedAt:     &now,
-		CreatedAt:      now,
-		UpdatedAt:      now,
+	return s.sendOTP(userID, phone)
+}
+
+// sendOTP sends a 6 digit code valid for 5 minutes, at most one per minute.
+func (s *Service) sendOTP(userID, phone string) error {
+	now := time.Now().UTC()
+
+	var recent int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM verification_tokens WHERE user_id = ? AND token_type = 'otp' AND created_at > ?",
+		userID, now.Add(-time.Minute).Format(time.RFC3339)).Scan(&recent); err != nil {
+		return err
+	}
+	if recent > 0 {
+		return ErrOTPRequired
+	}
+	if s.SendCode == nil {
+		return errors.New("pengiriman kode OTP belum tersedia")
 	}
 
-	// Welcome WhatsApp message
-	if s.outbox != nil {
-		msg := fmt.Sprintf(`Halo %s! 👋 Selamat datang di *Task Reminder*.
+	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+	if err != nil {
+		return err
+	}
+	code := fmt.Sprintf("%06d", n.Int64())
 
-Akun kamu telah aktif dengan paket *Free*. Kamu bisa mulai mencatat mata kuliah dan tugas kuliahmu di website kami. Bot ini akan otomatis mengingatkan tugas-tugasmu sebelum tenggat waktu tiba.
-
-Semangat belajarnya! 📚✨`, name)
-		_, _ = s.outbox.Enqueue(phone, msg, "", fmt.Sprintf("welcome_%s", userID))
+	if _, err := s.db.Exec("DELETE FROM verification_tokens WHERE user_id = ? AND token_type = 'otp'", userID); err != nil {
+		return err
+	}
+	if _, err := s.db.Exec(`INSERT INTO verification_tokens (id, user_id, token_hash, token_type, expires_at, created_at)
+		VALUES (?, ?, ?, 'otp', ?, ?)`, uuid.New().String(), userID, HashToken(userID+":"+code),
+		now.Add(5*time.Minute).Format(time.RFC3339), now.Format(time.RFC3339)); err != nil {
+		return err
 	}
 
-	return user, sessionToken, nil
+	if err := s.SendCode(phone, fmt.Sprintf("Kode OTP Task Reminder: *%s*\n\nBerlaku 5 menit. Jangan berikan kode ini kepada siapa pun.", code)); err != nil {
+		// Drop it so the user can retry at once.
+		_, _ = s.db.Exec("DELETE FROM verification_tokens WHERE user_id = ? AND token_type = 'otp'", userID)
+		log.Printf("[Auth] Gagal mengirim OTP: %v", err)
+		return errors.New("gagal mengirim kode OTP, coba lagi beberapa saat lagi")
+	}
+	return ErrOTPRequired
+}
+
+// checkOTP consumes a code. Each code allows 5 guesses.
+func (s *Service) checkOTP(userID, code string) error {
+	invalid := errors.New("kode OTP salah atau kedaluwarsa")
+
+	res, err := s.db.Exec("UPDATE verification_tokens SET attempts = attempts + 1 WHERE user_id = ? AND token_type = 'otp' AND expires_at > ? AND attempts < 5",
+		userID, time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return invalid
+	}
+	res, err = s.db.Exec("DELETE FROM verification_tokens WHERE user_id = ? AND token_type = 'otp' AND token_hash = ?",
+		userID, HashToken(userID+":"+strings.TrimSpace(code)))
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return invalid
+	}
+	return nil
 }
 
 func (s *Service) Login(req LoginRequest) (*User, string, error) {
@@ -186,6 +248,7 @@ func (s *Service) Login(req LoginRequest) (*User, string, error) {
 		&user.ID, &user.Name, &user.WhatsAppNumber, &user.PasswordHash, &user.Role, &isActiveInt, &isVerifiedInt, &verifiedAt, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
+		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(req.Password))
 		return nil, "", errors.New("nomor WhatsApp atau password salah")
 	}
 
@@ -195,12 +258,26 @@ func (s *Service) Login(req LoginRequest) (*User, string, error) {
 		user.VerifiedAt = &verifiedAt.String
 	}
 
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
+		return nil, "", errors.New("nomor WhatsApp atau password salah")
+	}
+
 	if !user.IsActive {
 		return nil, "", errors.New("akun Anda telah dinonaktifkan oleh administrator")
 	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		return nil, "", errors.New("nomor WhatsApp atau password salah")
+	if !user.IsVerified || (user.Role == "admin" && os.Getenv("ADMIN_OTP") == "true") {
+		if strings.TrimSpace(req.OTP) == "" {
+			return nil, "", s.sendOTP(user.ID, user.WhatsAppNumber)
+		}
+		if err := s.checkOTP(user.ID, req.OTP); err != nil {
+			return nil, "", err
+		}
+		if !user.IsVerified {
+			if err := s.verifyUser(&user); err != nil {
+				return nil, "", err
+			}
+		}
 	}
 
 	token, err := s.CreateSession(user.ID)
@@ -211,7 +288,32 @@ func (s *Service) Login(req LoginRequest) (*User, string, error) {
 	return &user, token, nil
 }
 
-func (s *Service) ForgotPassword(phoneInput, frontendURL string) error {
+func (s *Service) verifyUser(user *User) error {
+	now := time.Now().UTC().Format(time.RFC3339)
+	if _, err := s.db.Exec("UPDATE users SET is_verified = 1, verified_at = ?, updated_at = ? WHERE id = ?", now, now, user.ID); err != nil {
+		return err
+	}
+	user.IsVerified, user.VerifiedAt = true, &now
+
+	if s.outbox != nil {
+		msg := fmt.Sprintf(`Halo %s! 👋 Selamat datang di *Task Reminder*.
+
+Akun kamu telah aktif dengan paket *Free*. Kamu bisa mulai mencatat mata kuliah dan tugas kuliahmu di website kami. Bot ini akan otomatis mengingatkan tugas-tugasmu sebelum tenggat waktu tiba.
+
+Semangat belajarnya! 📚✨`, user.Name)
+		_, _ = s.outbox.Enqueue(user.WhatsAppNumber, msg, "", fmt.Sprintf("welcome_%s", user.ID))
+	}
+	return nil
+}
+
+func (s *Service) ForgotPassword(phoneInput string) error {
+	// Never derive this from request headers: the link carries the reset token.
+	frontendURL := strings.TrimRight(os.Getenv("FRONTEND_URL"), "/")
+	if frontendURL == "" {
+		log.Println("[Auth] FRONTEND_URL belum diisi, tautan reset password tidak dikirim")
+		return nil
+	}
+
 	phone, err := utils.NormalizePhoneNumber(phoneInput)
 	if err != nil {
 		return nil // Return generic success to prevent enumeration
@@ -229,7 +331,7 @@ func (s *Service) ForgotPassword(phoneInput, frontendURL string) error {
 		return err
 	}
 	plainToken := hex.EncodeToString(tokenBytes)
-	tokenHash := hashToken(plainToken)
+	tokenHash := HashToken(plainToken)
 
 	now := time.Now().UTC()
 	nowStr := now.Format(time.RFC3339)
@@ -245,10 +347,6 @@ func (s *Service) ForgotPassword(phoneInput, frontendURL string) error {
 	}
 
 	if s.outbox != nil {
-		if frontendURL == "" {
-			frontendURL = "http://localhost:3000"
-		}
-		frontendURL = strings.TrimRight(frontendURL, "/")
 		resetLink := fmt.Sprintf("%s/reset-password?token=%s", frontendURL, plainToken)
 
 		msg := fmt.Sprintf(`Halo %s! 🔐 Kami menerima permintaan reset password untuk akun Task Reminder Anda.
@@ -266,11 +364,11 @@ Jika Anda tidak pernah meminta reset password, abaikan pesan ini dengan aman.`, 
 }
 
 func (s *Service) ResetPassword(token, newPassword string) error {
-	if len(newPassword) < 6 {
-		return errors.New("password baru minimal 6 karakter")
+	if len(newPassword) < MinPasswordLength {
+		return errors.New("password baru minimal 8 karakter")
 	}
 
-	tokenHash := hashToken(token)
+	tokenHash := HashToken(token)
 	nowStr := time.Now().UTC().Format(time.RFC3339)
 
 	var tokenID, userID string
@@ -300,14 +398,20 @@ func (s *Service) ResetPassword(token, newPassword string) error {
 	defer tx.Rollback()
 
 	// Update password
-	_, err = tx.Exec("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?", string(newHash), nowStr, userID)
+	_, err = tx.Exec("UPDATE users SET password_hash = ?, is_verified = 1, updated_at = ? WHERE id = ?", string(newHash), nowStr, userID)
 	if err != nil {
 		return err
 	}
 
-	// Mark token as used
-	_, err = tx.Exec("UPDATE verification_tokens SET used_at = ? WHERE id = ?", nowStr, tokenID)
+	// Claim this token; zero rows means a concurrent request used it first.
+	res, err := tx.Exec("UPDATE verification_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL", nowStr, tokenID)
 	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("token reset password tidak valid atau sudah digunakan")
+	}
+	if _, err := tx.Exec("DELETE FROM verification_tokens WHERE user_id = ? AND token_type = 'password_reset' AND id != ?", userID, tokenID); err != nil {
 		return err
 	}
 
@@ -318,7 +422,7 @@ func (s *Service) ResetPassword(token, newPassword string) error {
 }
 
 func (s *Service) VerifyAccount(token string) error {
-	tokenHash := hashToken(token)
+	tokenHash := HashToken(token)
 	nowStr := time.Now().UTC().Format(time.RFC3339)
 
 	var tokenID, userID string
@@ -355,7 +459,8 @@ func (s *Service) VerifyAccount(token string) error {
 	return tx.Commit()
 }
 
-func hashToken(token string) string {
+// HashToken is how session and reset tokens are stored.
+func HashToken(token string) string {
 	h := sha256.New()
 	h.Write([]byte(token))
 	return hex.EncodeToString(h.Sum(nil))
@@ -373,27 +478,7 @@ func (s *Service) CreateSession(userID string) (string, error) {
 	expiresAt := time.Now().UTC().Add(30 * 24 * time.Hour).Format(time.RFC3339)
 
 	_, err := s.db.Exec(`INSERT INTO sessions (id, user_id, session_token, expires_at, created_at, last_seen_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, id, userID, token, expiresAt, now, now)
-	if err != nil {
-		return "", err
-	}
-
-	return token, nil
-}
-
-func (s *Service) createSessionTx(tx *sql.Tx, userID string) (string, error) {
-	bytes := make([]byte, 32)
-	if _, err := rand.Read(bytes); err != nil {
-		return "", err
-	}
-	token := hex.EncodeToString(bytes)
-
-	id := uuid.New().String()
-	now := time.Now().UTC().Format(time.RFC3339)
-	expiresAt := time.Now().UTC().Add(30 * 24 * time.Hour).Format(time.RFC3339)
-
-	_, err := tx.Exec(`INSERT INTO sessions (id, user_id, session_token, expires_at, created_at, last_seen_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, id, userID, token, expiresAt, now, now)
+		VALUES (?, ?, ?, ?, ?, ?)`, id, userID, HashToken(token), expiresAt, now, now)
 	if err != nil {
 		return "", err
 	}
@@ -418,7 +503,7 @@ func (s *Service) ValidateSession(token string) (*User, error) {
 		JOIN users u ON s.user_id = u.id
 		WHERE s.session_token = ? AND s.expires_at > ?
 	`
-	err := s.db.QueryRow(query, token, now).Scan(
+	err := s.db.QueryRow(query, HashToken(token), now).Scan(
 		&sessionID, &user.ID, &user.Name, &user.WhatsAppNumber, &user.Role, &isActiveInt, &isVerifiedInt, &verifiedAt, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
@@ -446,13 +531,13 @@ func (s *Service) DeleteSession(token string) error {
 	if token == "" {
 		return nil
 	}
-	_, err := s.db.Exec("DELETE FROM sessions WHERE session_token = ?", token)
+	_, err := s.db.Exec("DELETE FROM sessions WHERE session_token = ?", HashToken(token))
 	return err
 }
 
-func (s *Service) ChangePassword(userID, currentPassword, newPassword string) error {
-	if len(newPassword) < 6 {
-		return errors.New("password baru minimal 6 karakter")
+func (s *Service) ChangePassword(userID, currentPassword, newPassword, keepToken string) error {
+	if len(newPassword) < MinPasswordLength {
+		return errors.New("password baru minimal 8 karakter")
 	}
 
 	var hash string
@@ -471,7 +556,13 @@ func (s *Service) ChangePassword(userID, currentPassword, newPassword string) er
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
-	_, err = s.db.Exec("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?", string(newHash), now, userID)
+	if _, err = s.db.Exec("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?", string(newHash), now, userID); err != nil {
+		return err
+	}
+	if _, err = s.db.Exec("DELETE FROM verification_tokens WHERE user_id = ? AND token_type = 'password_reset'", userID); err != nil {
+		return err
+	}
+	_, err = s.db.Exec("DELETE FROM sessions WHERE user_id = ? AND session_token != ?", userID, HashToken(keepToken))
 	return err
 }
 

@@ -7,13 +7,7 @@ import {
   RefreshCw,
   Gift,
   CheckCircle2,
-  AlertCircle,
-  XCircle,
   Clock,
-  Layers,
-  Calendar,
-  X,
-  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminSubscriptionsApi, api } from "@/lib/api";
@@ -21,7 +15,7 @@ import { Plan, User } from "@/types";
 import { formatDateOnly, formatDateWIB, formatRupiah } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -57,15 +51,13 @@ export default function AdminSubscriptionsPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState<string>("");
 
-  // Modal: Grant Trial or Manual Activation
   const [modalMode, setModalMode] = useState<"trial" | "activate" | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [selectedPlanId, setSelectedPlanId] = useState<string>("");
-  const [duration, setDuration] = useState<number>(7); // days for trial, months for activate
+  const [duration, setDuration] = useState<number>(7);
   const [reason, setReason] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
 
-  // Modal: Cancel Subscription
   const [cancelSubItem, setCancelSubItem] = useState<SubItem | null>(null);
   const [cancelReason, setCancelReason] = useState<string>("");
   const [cancelling, setCancelling] = useState<boolean>(false);
@@ -92,6 +84,7 @@ export default function AdminSubscriptionsPage() {
 
   useEffect(() => {
     loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
   const filteredSubscriptions = useMemo(() => {
@@ -173,7 +166,7 @@ export default function AdminSubscriptionsPage() {
     }
   };
 
-  const getStatusBadge = (status: string, subType: string) => {
+  const getStatusBadge = (status: string) => {
     if (status === "active") {
       return (
         <Badge variant="success" className="text-[10px]">
@@ -209,49 +202,36 @@ export default function AdminSubscriptionsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0A0A0A]">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
+            Administrator
+          </p>
+          <h1 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
             Kelola Langganan Pengguna
           </h1>
-          <p className="text-xs sm:text-sm text-[#6B6B6B] mt-0.5">
+          <p className="text-xs sm:text-sm text-muted-text mt-1">
             Pantau status paket aktif pengguna, berikan masa uji coba (trial), atau aktivasi manual.
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => openGrantTrial()}
-            className="flex items-center gap-1.5 text-xs text-[#6366F1] border-indigo-200 hover:bg-indigo-50"
-          >
-            <Gift className="w-3.5 h-3.5" />
+          <Button variant="outline" size="sm" onClick={() => openGrantTrial()} className="text-xs">
+            <Gift className="w-3.5 h-3.5 text-sage-700" />
             <span>Beri Trial</span>
           </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => openManualActivate()}
-            className="flex items-center gap-1.5 text-xs font-semibold shadow-xs"
-          >
+          <Button variant="primary" size="sm" onClick={() => openManualActivate()} className="text-xs">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Aktivasi Manual</span>
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadData}
-            className="flex items-center gap-1 text-xs"
-          >
+          <Button variant="outline" size="sm" onClick={loadData} className="text-xs" aria-label="Segarkan">
             <RefreshCw className="w-3.5 h-3.5" />
           </Button>
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-[10px] border border-[#E8E8EC] shadow-xs">
+      {/* Filter & Search Bar */}
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-sage-200/70 shadow-card">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           {[
             { id: "all", label: "Semua" },
@@ -262,11 +242,12 @@ export default function AdminSubscriptionsPage() {
           ].map((tab) => (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-[6px] text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                 statusFilter === tab.id
-                  ? "bg-[#6366F1] text-white font-semibold"
-                  : "text-[#6B6B6B] hover:text-[#0A0A0A] hover:bg-zinc-100"
+                  ? "bg-sage-600 text-white"
+                  : "text-muted-text hover:text-ink hover:bg-sage-100/70"
               }`}
             >
               {tab.label}
@@ -274,105 +255,162 @@ export default function AdminSubscriptionsPage() {
           ))}
         </div>
 
-        <div className="relative sm:w-64 shrink-0">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+        <div className="relative md:w-64 shrink-0">
+          <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-text" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari user / nomor WA..."
-            className="w-full text-xs pl-8 pr-3 py-1.5 rounded-[6px] border border-[#E8E8EC] outline-none focus:border-[#6366F1]"
+            className="w-full text-base sm:text-xs pl-9 pr-3 py-2 rounded-xl border border-sage-200 outline-none focus:border-sage-600 focus:ring-2 focus:ring-sage-600/20"
           />
         </div>
       </div>
 
-      {/* Subscriptions Table (Full-bleed Card) */}
-      <Card className="p-0 overflow-hidden">
+      {/* Subscriptions List */}
+      <Card noPadding className="overflow-hidden">
         {loading ? (
-          <div className="text-center py-16 text-xs text-[#9C9C9C]">
+          <div className="text-center py-16 text-xs text-muted-text">
             Memuat data langganan...
           </div>
         ) : !filteredSubscriptions.length ? (
-          <div className="text-center py-16 text-xs text-[#9C9C9C]">
+          <div className="text-center py-16 text-xs text-muted-text">
             Tidak ada data langganan yang cocok.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-zinc-50 border-b border-[#E8E8EC] text-[#6B6B6B] font-semibold uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th className="py-3 px-5">Pengguna</th>
-                  <th className="py-3 px-4">Paket</th>
-                  <th className="py-3 px-4">Tipe</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Masa Aktif</th>
-                  <th className="py-3 px-4">Tanggal Mulai</th>
-                  <th className="py-3 px-5 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E8E8EC]">
-                {filteredSubscriptions.map((sub) => {
-                  const isRunning = sub.status === "active" || sub.status === "trialing";
-                  return (
-                    <tr key={sub.id} className="hover:bg-zinc-50/70 transition-colors">
-                      <td className="py-3.5 px-5">
-                        <div className="font-semibold text-[#0A0A0A]">{sub.user_name}</div>
-                        <div className="text-[11px] text-[#9C9C9C] font-mono">+{sub.whatsapp_number}</div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-[#0A0A0A]">Paket {sub.plan_name}</div>
-                        <div className="text-[11px] text-[#6B6B6B]">
-                          {sub.plan_price === 0 ? "Gratis" : formatRupiah(sub.plan_price)}
+          <>
+            {/* Desktop Table View */}
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left text-xs whitespace-nowrap">
+                <thead className="bg-sage-50/90 border-b border-sage-200/70 text-sage-700 font-bold uppercase text-[11px] tracking-[0.08em]">
+                  <tr>
+                    <th className="py-3.5 px-5">Pengguna</th>
+                    <th className="py-3.5 px-4">Paket</th>
+                    <th className="py-3.5 px-4">Tipe</th>
+                    <th className="py-3.5 px-4">Status</th>
+                    <th className="py-3.5 px-4">Masa Aktif</th>
+                    <th className="py-3.5 px-4">Tanggal Mulai</th>
+                    <th className="py-3.5 px-5 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-sage-100">
+                  {filteredSubscriptions.map((sub) => {
+                    const isRunning = sub.status === "active" || sub.status === "trialing";
+                    return (
+                      <tr key={sub.id} className="hover:bg-sage-50/50 transition-colors">
+                        <td className="py-3.5 px-5">
+                          <div className="font-bold text-ink">{sub.user_name}</div>
+                          <div className="text-[11px] text-muted-text font-mono">
+                            +{sub.whatsapp_number}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-ink">Paket {sub.plan_name}</div>
+                          <div className="text-[11px] text-muted-text">
+                            {sub.plan_price === 0 ? "Gratis" : formatRupiah(sub.plan_price)}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 capitalize text-muted-text">
+                          {sub.subscription_type}
+                        </td>
+                        <td className="py-3.5 px-4">{getStatusBadge(sub.status)}</td>
+                        <td className="py-3.5 px-4 text-muted-text">
+                          {sub.expires_at ? (
+                            <span>Hingga {formatDateOnly(sub.expires_at)}</span>
+                          ) : (
+                            <span className="text-emerald-700 font-semibold">Permanen (Free)</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-muted-text font-mono">
+                          {formatDateWIB(sub.started_at)}
+                        </td>
+                        <td className="py-3.5 px-5 text-right">
+                          {isRunning && sub.plan_price > 0 ? (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => setCancelSubItem(sub)}
+                              className="text-rose-600 hover:bg-rose-50 text-[11px]"
+                            >
+                              Cabut Paket
+                            </Button>
+                          ) : (
+                            <span className="text-[11px] text-muted-text">-</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile & Tablet Card View */}
+            <div className="lg:hidden divide-y divide-sage-100">
+              {filteredSubscriptions.map((sub) => {
+                const isRunning = sub.status === "active" || sub.status === "trialing";
+                return (
+                  <div key={sub.id} className="p-4 sm:p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-ink truncate">{sub.user_name}</div>
+                        <div className="text-[11px] text-muted-text font-mono">
+                          +{sub.whatsapp_number}
                         </div>
-                      </td>
-                      <td className="py-3.5 px-4 capitalize text-[#6B6B6B]">
-                        {sub.subscription_type}
-                      </td>
-                      <td className="py-3.5 px-4">{getStatusBadge(sub.status, sub.subscription_type)}</td>
-                      <td className="py-3.5 px-4 text-[#6B6B6B]">
-                        {sub.expires_at ? (
-                          <span>Hingga {formatDateOnly(sub.expires_at)}</span>
-                        ) : (
-                          <span className="text-emerald-700 font-medium">Permanen (Free)</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-[#9C9C9C] font-mono">{formatDateWIB(sub.started_at)}</td>
-                      <td className="py-3.5 px-5 text-right">
-                        {isRunning && sub.plan_price > 0 ? (
-                          <Button
-                            variant="ghost"
-                            size="xs"
-                            onClick={() => setCancelSubItem(sub)}
-                            className="text-red-600 hover:bg-red-50 text-[11px] font-medium"
-                          >
-                            Cabut Paket
-                          </Button>
-                        ) : (
-                          <span className="text-[11px] text-[#9C9C9C]">-</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                      {getStatusBadge(sub.status)}
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs bg-sage-50/70 p-3 rounded-2xl border border-sage-100">
+                      <div>
+                        <span className="font-bold text-ink">Paket {sub.plan_name}</span>
+                        <span className="text-muted-text capitalize block text-[11px]">
+                          {sub.subscription_type} •{" "}
+                          {sub.plan_price === 0 ? "Gratis" : formatRupiah(sub.plan_price)}
+                        </span>
+                      </div>
+                      <div className="text-right text-[11px]">
+                        <div className="font-semibold text-ink">
+                          {sub.expires_at ? `Hingga ${formatDateOnly(sub.expires_at)}` : "Permanen"}
+                        </div>
+                        <div className="text-muted-text font-mono text-[10px]">
+                          {formatDateWIB(sub.started_at)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {isRunning && sub.plan_price > 0 ? (
+                      <div className="flex justify-end">
+                        <Button
+                          variant="destructive-soft"
+                          size="xs"
+                          onClick={() => setCancelSubItem(sub)}
+                        >
+                          Cabut Paket
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </Card>
 
       {/* Modal: Grant Trial or Manual Activation */}
-      <Dialog open={Boolean(modalMode)} onOpenChange={(open) => !open && setModalMode(null)}>
-        <DialogContent className="max-w-md">
+      <Dialog open={Boolean(modalMode)} onOpenChange={(open) => !open && setModalMode(null)} maxWidth="max-w-md">
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2">
+            <DialogTitle className="text-base font-extrabold flex items-center gap-2">
               {modalMode === "trial" ? (
                 <>
-                  <Gift className="w-4 h-4 text-purple-600" />
+                  <Gift className="w-4 h-4 text-sage-700" />
                   <span>Beri Masa Uji Coba (Trial)</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4 text-[#6366F1]" />
+                  <Sparkles className="w-4 h-4 text-sage-600" />
                   <span>Aktivasi Paket Manual</span>
                 </>
               )}
@@ -385,13 +423,12 @@ export default function AdminSubscriptionsPage() {
           </DialogHeader>
 
           <div className="space-y-3.5 py-2 text-xs">
-            {/* User Select */}
             <div className="space-y-1">
-              <label className="font-semibold text-[#0A0A0A]">Pilih Pengguna:</label>
+              <label className="font-bold text-ink">Pilih Pengguna:</label>
               <select
                 value={selectedUserId}
                 onChange={(e) => setSelectedUserId(e.target.value)}
-                className="w-full px-3 py-2 rounded-[6px] border border-[#E8E8EC] outline-none focus:border-[#6366F1] bg-white text-xs"
+                className="w-full px-3 py-2.5 rounded-xl border border-sage-200 outline-none focus:border-sage-600 bg-white text-base sm:text-xs"
               >
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -401,13 +438,12 @@ export default function AdminSubscriptionsPage() {
               </select>
             </div>
 
-            {/* Plan Select */}
             <div className="space-y-1">
-              <label className="font-semibold text-[#0A0A0A]">Pilih Paket:</label>
+              <label className="font-bold text-ink">Pilih Paket:</label>
               <select
                 value={selectedPlanId}
                 onChange={(e) => setSelectedPlanId(e.target.value)}
-                className="w-full px-3 py-2 rounded-[6px] border border-[#E8E8EC] outline-none focus:border-[#6366F1] bg-white text-xs"
+                className="w-full px-3 py-2.5 rounded-xl border border-sage-200 outline-none focus:border-sage-600 bg-white text-base sm:text-xs"
               >
                 {plans.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -417,9 +453,8 @@ export default function AdminSubscriptionsPage() {
               </select>
             </div>
 
-            {/* Duration */}
             <div className="space-y-1">
-              <label className="font-semibold text-[#0A0A0A]">
+              <label className="font-bold text-ink">
                 {modalMode === "trial" ? "Durasi Trial (Hari):" : "Durasi Langganan (Bulan):"}
               </label>
               <input
@@ -428,24 +463,23 @@ export default function AdminSubscriptionsPage() {
                 max={modalMode === "trial" ? "90" : "36"}
                 value={duration}
                 onChange={(e) => setDuration(Math.max(1, parseInt(e.target.value) || 1))}
-                className="w-full px-3 py-2 rounded-[6px] border border-[#E8E8EC] outline-none focus:border-[#6366F1] bg-white text-xs"
+                className="w-full px-3 py-2.5 rounded-xl border border-sage-200 outline-none focus:border-sage-600 bg-white text-base sm:text-xs"
               />
-              <span className="text-[10px] text-[#9C9C9C]">
+              <span className="text-[10px] text-muted-text block">
                 {modalMode === "trial"
                   ? "Rekomendasi trial: 7 hari atau 14 hari."
                   : "Misal: 1 bulan, 3 bulan, atau 12 bulan (1 tahun)."}
               </span>
             </div>
 
-            {/* Reason */}
             <div className="space-y-1">
-              <label className="font-semibold text-[#0A0A0A]">Alasan / Catatan Admin:</label>
+              <label className="font-bold text-ink">Alasan / Catatan Admin:</label>
               <input
                 type="text"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Misal: Promo pendaftaran awal semester / kompensasi"
-                className="w-full px-3 py-2 rounded-[6px] border border-[#E8E8EC] outline-none focus:border-[#6366F1] bg-white text-xs"
+                className="w-full px-3 py-2.5 rounded-xl border border-sage-200 outline-none focus:border-sage-600 bg-white text-base sm:text-xs"
               />
             </div>
           </div>
@@ -464,7 +498,6 @@ export default function AdminSubscriptionsPage() {
               size="sm"
               onClick={handleSubmitModal}
               isLoading={submitting}
-              className="font-semibold text-xs"
             >
               {modalMode === "trial" ? "Beri Trial Sekarang" : "Aktifkan Paket"}
             </Button>
@@ -480,8 +513,8 @@ export default function AdminSubscriptionsPage() {
         description={
           <>
             Apakah Anda yakin ingin mencabut paket{" "}
-            <strong className="text-[#0A0A0A]">{cancelSubItem?.plan_name}</strong> untuk pengguna{" "}
-            <strong className="text-[#0A0A0A]">{cancelSubItem?.user_name}</strong>? Akun pengguna akan otomatis dikembalikan ke paket Free.
+            <strong className="text-ink">{cancelSubItem?.plan_name}</strong> untuk pengguna{" "}
+            <strong className="text-ink">{cancelSubItem?.user_name}</strong>? Akun pengguna akan otomatis dikembalikan ke paket Free.
           </>
         }
         confirmText="Konfirmasi Cabut"
@@ -491,13 +524,13 @@ export default function AdminSubscriptionsPage() {
         isLoading={cancelling}
       >
         <div className="py-1 text-xs space-y-1.5">
-          <label className="font-semibold text-[#0A0A0A]">Alasan Pencabutan (Opsional):</label>
+          <label className="font-bold text-ink">Alasan Pencabutan (Opsional):</label>
           <input
             type="text"
             value={cancelReason}
             onChange={(e) => setCancelReason(e.target.value)}
             placeholder="Misal: Permintaan pembatalan / salah transfer"
-            className="w-full px-3 py-2 rounded-[8px] border border-[#E8E8EC] outline-none focus:border-red-500 text-xs"
+            className="w-full px-3 py-2 rounded-xl border border-sage-200 outline-none focus:border-rose-500 text-base sm:text-xs"
           />
         </div>
       </ConfirmDialog>

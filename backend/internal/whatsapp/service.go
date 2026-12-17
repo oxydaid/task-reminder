@@ -1,272 +1,226 @@
+// Package whatsapp talks to a GOWA (go-whatsapp-web-multidevice) gateway over HTTP.
+// Devices are paired in GOWA's own dashboard, not here.
 package whatsapp
 
 import (
-	"context"
-	"encoding/base64"
+	"bytes"
+	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/skip2/go-qrcode"
-	"go.mau.fi/whatsmeow"
-	waProto "go.mau.fi/whatsmeow/proto/waE2E"
-	"go.mau.fi/whatsmeow/store/sqlstore"
-	"go.mau.fi/whatsmeow/types"
-	"go.mau.fi/whatsmeow/types/events"
-	waLog "go.mau.fi/whatsmeow/util/log"
-	"google.golang.org/protobuf/proto"
-	_ "modernc.org/sqlite"
+	"task-reminder/backend/internal/database"
 	"task-reminder/backend/internal/utils"
 )
 
+const deviceSettingKey = "gowa_device_id"
+
 type StatusResponse struct {
-	IsConnected   bool   `json:"is_connected"`
-	IsLoggedIn    bool   `json:"is_logged_in"`
-	PhoneNumber   string `json:"phone_number,omitempty"`
-	QRCode        string `json:"qr_code,omitempty"`
-	QRCodeImage   string `json:"qr_code_image,omitempty"`
-	LastError     string `json:"last_error,omitempty"`
-	LastConnected string `json:"last_connected,omitempty"`
+	IsConnected bool   `json:"is_connected"`
+	IsLoggedIn  bool   `json:"is_logged_in"`
+	PhoneNumber string `json:"phone_number,omitempty"`
+	LastError   string `json:"last_error,omitempty"`
+
+	// Gateway configuration shown to the admin. The password is never sent.
+	GatewayURL    string `json:"gateway_url"`
+	DeviceID      string `json:"device_id"`       // the device messages are sent from
+	SavedDeviceID string `json:"saved_device_id"` // what the admin filled in; may be empty
+	Username      string `json:"username"`
+	PasswordSet   bool   `json:"password_set"`
 }
 
 type Service struct {
-	mu            sync.RWMutex
-	client        *whatsmeow.Client
-	container     *sqlstore.Container
-	storePath     string
-	qrCode        string
-	qrImage       string
-	lastError     string
-	lastConnected string
-	isPairing     bool
+	db       *database.DB
+	baseURL  string
+	username string
+	password string
+	client   *http.Client
 }
 
-func NewService(storePath string) (*Service, error) {
-	dir := filepath.Dir(storePath)
-	if dir != "" && dir != "." {
-		_ = os.MkdirAll(dir, 0755)
-	}
-
-	dsn := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)", storePath)
-	container, err := sqlstore.New(context.Background(), "sqlite", dsn, waLog.Noop)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create whatsmeow sqlstore: %w", err)
-	}
-
-	deviceStore, err := container.GetFirstDevice(context.Background())
-	if err != nil {
-		return nil, fmt.Errorf("failed to get whatsmeow device: %w", err)
-	}
-
-	client := whatsmeow.NewClient(deviceStore, waLog.Noop)
-
-	svc := &Service{
-		client:    client,
-		container: container,
-		storePath: storePath,
-	}
-
-	client.AddEventHandler(svc.handleEvent)
-
-	return svc, nil
+type device struct {
+	ID    string `json:"id"`
+	JID   string `json:"jid"`
+	State string `json:"state"`
 }
 
-func (s *Service) handleEvent(evt interface{}) {
-	switch evt.(type) {
-	case *events.Connected:
-		s.mu.Lock()
-		s.lastConnected = time.Now().Format(time.RFC3339)
-		s.lastError = ""
-		s.qrCode = ""
-		s.qrImage = ""
-		s.mu.Unlock()
-	case *events.LoggedOut:
-		s.mu.Lock()
-		s.qrCode = ""
-		s.qrImage = ""
-		s.lastError = "Koneksi WhatsApp telah logout"
-		s.mu.Unlock()
-	case *events.Disconnected:
-		s.mu.Lock()
-		s.mu.Unlock()
+// NewService reads GOWA_URL, GOWA_USERNAME and GOWA_PASSWORD.
+func NewService(db *database.DB) (*Service, error) {
+	s := &Service{
+		db:       db,
+		baseURL:  strings.TrimRight(os.Getenv("GOWA_URL"), "/"),
+		username: os.Getenv("GOWA_USERNAME"),
+		password: os.Getenv("GOWA_PASSWORD"),
+		client:   &http.Client{Timeout: 20 * time.Second},
 	}
+	if s.baseURL == "" {
+		return s, errors.New("GOWA_URL belum diisi")
+	}
+	return s, nil
 }
 
-func (s *Service) AutoConnect() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.client == nil {
-		return errors.New("client belum diinisialisasi")
+func (s *Service) do(method, path, deviceID string, body any, idempotencyKey string) ([]byte, error) {
+	if s.baseURL == "" {
+		return nil, errors.New("GOWA_URL belum diisi")
 	}
 
-	if s.client.Store.ID != nil {
-		// Existing session
-		err := s.client.Connect()
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
 		if err != nil {
-			s.lastError = err.Error()
-			return err
+			return nil, err
 		}
-		s.lastConnected = time.Now().Format(time.RFC3339)
-		s.lastError = ""
+		reader = bytes.NewReader(raw)
 	}
-	return nil
+
+	req, err := http.NewRequest(method, s.baseURL+path, reader)
+	if err != nil {
+		return nil, err
+	}
+	req.SetBasicAuth(s.username, s.password)
+	if deviceID != "" {
+		req.Header.Set("X-Device-Id", url.PathEscape(deviceID))
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if idempotencyKey != "" {
+		req.Header.Set("Idempotency-Key", idempotencyKey)
+	}
+
+	res, err := s.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 2<<20))
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode >= 300 {
+		var e struct {
+			Message string `json:"message"`
+		}
+		if json.Unmarshal(raw, &e) != nil || e.Message == "" {
+			e.Message = http.StatusText(res.StatusCode)
+		}
+		return nil, fmt.Errorf("gowa %d: %s", res.StatusCode, e.Message)
+	}
+	return raw, nil
 }
 
-func (s *Service) Pair() error {
-	s.mu.Lock()
-	if s.isPairing {
-		s.mu.Unlock()
-		return nil
+func (s *Service) savedDeviceID() (string, error) {
+	var id string
+	err := s.db.QueryRow(`SELECT value FROM app_settings WHERE key = ?`, deviceSettingKey).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
 	}
-	s.isPairing = true
-	s.mu.Unlock()
+	return id, err
+}
 
-	defer func() {
-		s.mu.Lock()
-		s.isPairing = false
-		s.mu.Unlock()
-	}()
+// SetDeviceID stores the optional device ID; empty means "the only device in GOWA".
+func (s *Service) SetDeviceID(id string) error {
+	_, err := s.db.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, deviceSettingKey, strings.TrimSpace(id))
+	return err
+}
 
-	if s.client.IsConnected() {
-		s.client.Disconnect()
-	}
-
-	qrChan, err := s.client.GetQRChannel(context.Background())
+// pickDevice returns the saved device, or the only device when none is saved.
+// It never guesses between several devices.
+func (s *Service) pickDevice(saved string) (device, error) {
+	raw, err := s.do(http.MethodGet, "/devices", "", nil, "")
 	if err != nil {
-		s.mu.Lock()
-		s.lastError = "Gagal membuat QR channel: " + err.Error()
-		s.mu.Unlock()
-		return err
+		return device{}, err
 	}
-
-	err = s.client.Connect()
-	if err != nil {
-		s.mu.Lock()
-		s.lastError = "Gagal menghubungkan client: " + err.Error()
-		s.mu.Unlock()
-		return err
+	var out struct {
+		Results struct {
+			Data []device `json:"data"`
+		} `json:"results"`
 	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return device{}, errors.New("respons GOWA tidak dikenali")
+	}
+	devices := out.Results.Data
 
-	for evt := range qrChan {
-		if evt.Event == "code" {
-			pngBytes, err := qrcode.Encode(evt.Code, qrcode.Medium, 256)
-			var base64Img string
-			if err == nil {
-				base64Img = "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBytes)
+	if saved != "" {
+		for _, d := range devices {
+			if d.ID == saved {
+				return d, nil
 			}
-
-			s.mu.Lock()
-			s.qrCode = evt.Code
-			s.qrImage = base64Img
-			s.lastError = ""
-			s.mu.Unlock()
-		} else if evt.Event == "success" {
-			s.mu.Lock()
-			s.qrCode = ""
-			s.qrImage = ""
-			s.lastError = ""
-			s.lastConnected = time.Now().Format(time.RFC3339)
-			s.mu.Unlock()
-			break
-		} else if evt.Event == "timeout" {
-			s.mu.Lock()
-			s.qrCode = ""
-			s.qrImage = ""
-			s.lastError = "QR code telah kedaluwarsa. Silakan refresh."
-			s.mu.Unlock()
-			break
 		}
+		return device{}, fmt.Errorf("Device ID %q tidak ada di GOWA", saved)
 	}
-
-	return nil
-}
-
-func (s *Service) Logout() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.client == nil {
-		return nil
+	switch len(devices) {
+	case 0:
+		return device{}, errors.New("belum ada perangkat di GOWA. Tambahkan lewat dashboard GOWA")
+	case 1:
+		return devices[0], nil
 	}
-
-	if s.client.IsLoggedIn() {
-		_ = s.client.Logout(context.Background())
-	} else if s.client.IsConnected() {
-		s.client.Disconnect()
-	}
-
-	s.qrCode = ""
-	s.qrImage = ""
-	s.lastConnected = ""
-
-	return nil
+	return device{}, fmt.Errorf("ada %d perangkat di GOWA. Isi Device ID", len(devices))
 }
 
 func (s *Service) GetStatus() StatusResponse {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	isConnected := false
-	isLoggedIn := false
-	phoneNumber := ""
-
-	if s.client != nil {
-		isConnected = s.client.IsConnected()
-		isLoggedIn = s.client.IsLoggedIn()
-		if s.client.Store.ID != nil {
-			phoneNumber = s.client.Store.ID.User
-		}
+	status := StatusResponse{
+		GatewayURL:  s.baseURL,
+		Username:    s.username,
+		PasswordSet: s.password != "",
+	}
+	// Credentials written into the URL must not reach the browser either.
+	if u, err := url.Parse(s.baseURL); err == nil && u.User != nil {
+		u.User = nil
+		status.GatewayURL = u.String()
 	}
 
-	return StatusResponse{
-		IsConnected:   isConnected,
-		IsLoggedIn:    isLoggedIn,
-		PhoneNumber:   phoneNumber,
-		QRCode:        s.qrCode,
-		QRCodeImage:   s.qrImage,
-		LastError:     s.lastError,
-		LastConnected: s.lastConnected,
+	saved, err := s.savedDeviceID()
+	if err != nil {
+		status.LastError = err.Error()
+		return status
 	}
+	status.SavedDeviceID = saved
+
+	d, err := s.pickDevice(saved)
+	if err != nil {
+		status.LastError = err.Error()
+		return status
+	}
+	status.DeviceID = d.ID
+	status.IsLoggedIn = d.State == "logged_in"
+	status.IsConnected = status.IsLoggedIn || d.State == "connected"
+	// jid looks like 628xxx:12@s.whatsapp.net
+	user, _, _ := strings.Cut(d.JID, "@")
+	status.PhoneNumber, _, _ = strings.Cut(user, ":")
+	return status
 }
 
-func (s *Service) SendMessage(phone string, text string) error {
+// SendMessage sends a text. A repeated idempotencyKey is not delivered twice by GOWA.
+func (s *Service) SendMessage(phone, text, idempotencyKey string) error {
 	normalized, err := utils.NormalizePhoneNumber(phone)
 	if err != nil {
 		return err
 	}
-
-	s.mu.RLock()
-	client := s.client
-	s.mu.RUnlock()
-
-	if client == nil || !client.IsLoggedIn() {
-		return errors.New("bot WhatsApp belum terhubung / belum login")
+	deviceID, err := s.savedDeviceID()
+	if err != nil {
+		return err
 	}
-
-	jid := types.NewJID(normalized, types.DefaultUserServer)
-	msg := &waProto.Message{
-		Conversation: proto.String(strings.TrimSpace(text)),
+	if deviceID == "" {
+		d, err := s.pickDevice("")
+		if err != nil {
+			return err
+		}
+		deviceID = d.ID
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-
-	_, err = client.SendMessage(ctx, jid, msg)
+	_, err = s.do(http.MethodPost, "/send/message", deviceID, map[string]string{
+		"phone":   normalized + "@s.whatsapp.net",
+		"message": strings.TrimSpace(text),
+	}, idempotencyKey)
 	return err
-}
-
-func (s *Service) Close() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.client != nil && s.client.IsConnected() {
-		s.client.Disconnect()
-	}
 }
 
 // Handler provides admin HTTP handlers for WhatsApp connection
@@ -279,39 +233,27 @@ func NewHandler(svc *Service) *Handler {
 }
 
 func (h *Handler) GetStatus(c *fiber.Ctx) error {
-	status := h.svc.GetStatus()
 	return c.JSON(fiber.Map{
 		"success": true,
-		"data":    status,
+		"data":    h.svc.GetStatus(),
 	})
 }
 
-func (h *Handler) Pair(c *fiber.Ctx) error {
-	go func() {
-		_ = h.svc.Pair()
-	}()
-
-	// Wait briefly for first QR code emission
-	time.Sleep(1200 * time.Millisecond)
-
-	status := h.svc.GetStatus()
-	return c.JSON(fiber.Map{
-		"success": true,
-		"data":    status,
-		"message": "Proses pairing dimulai. Silakan pindai kode QR yang muncul.",
-	})
-}
-
-func (h *Handler) Logout(c *fiber.Ctx) error {
-	if err := h.svc.Logout(); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+func (h *Handler) UpdateDevice(c *fiber.Ctx) error {
+	var req struct {
+		DeviceID string `json:"device_id"`
+	}
+	if err := c.BodyParser(&req); err != nil || len(req.DeviceID) > 100 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
-			"error": fiber.Map{"code": "SERVER_ERROR", "message": "Gagal logout WhatsApp: " + err.Error()},
+			"error":   fiber.Map{"code": "INVALID_BODY", "message": "Device ID tidak valid"},
 		})
 	}
-
-	return c.JSON(fiber.Map{
-		"success": true,
-		"message": "Sesi WhatsApp berhasil diputus",
-	})
+	if err := h.svc.SetDeviceID(req.DeviceID); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": "SERVER_ERROR", "message": "Gagal menyimpan Device ID"},
+		})
+	}
+	return c.JSON(fiber.Map{"success": true, "data": h.svc.GetStatus()})
 }

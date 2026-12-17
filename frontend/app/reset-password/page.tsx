@@ -2,15 +2,15 @@
 
 import { useState, Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle2, Lock, AlertCircle, ArrowRight } from "lucide-react";
 import { api } from "@/lib/api";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 
 function ResetPasswordPageContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
 
@@ -29,8 +29,8 @@ function ResetPasswordPageContent() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError("Password baru minimal harus 6 karakter.");
+    if (newPassword.length < 8) {
+      setError("Password baru minimal harus 8 karakter.");
       return;
     }
 
@@ -54,29 +54,26 @@ function ResetPasswordPageContent() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[#FAFAFA]">
-      <div className="w-full max-w-sm">
-        {/* Brand header */}
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg text-[#0A0A0A]">
-            <div className="w-8 h-8 rounded-[8px] bg-[#6366F1] flex items-center justify-center text-white">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-            <span>Task Reminder</span>
-          </Link>
-          <p className="mt-2 text-xs text-[#6B6B6B]">Atur Ulang Kata Sandi Akun</p>
+    <div className="relative min-h-screen flex items-center justify-center p-4 sm:p-6 bg-cream overflow-hidden">
+      <div className="absolute inset-0 dot-pattern opacity-40" />
+      <div className="hero-glow absolute inset-0" />
+
+      <div className="relative w-full max-w-sm">
+        <div className="text-center mb-7">
+          <BrandLogo href="/" size="lg" />
+          <p className="mt-2.5 text-xs text-muted-text">Atur Ulang Kata Sandi Akun</p>
         </div>
 
-        <Card>
+        <Card className="border-white shadow-soft">
           <CardHeader>
-            <CardTitle>Reset Password</CardTitle>
+            <CardTitle className="text-lg">Reset Password</CardTitle>
             <CardDescription>
-              Buat password baru yang aman untuk akun Task Reminder Anda.
+              Buat password baru yang aman untuk akun Taskly Anda.
             </CardDescription>
           </CardHeader>
           <CardContent>
             {error ? (
-              <div className="mb-4 p-3 rounded-[6px] bg-red-50 border border-red-200 text-xs text-red-600 flex items-start gap-2">
+              <div className="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-600 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
@@ -88,23 +85,23 @@ function ResetPasswordPageContent() {
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="font-bold text-sm text-[#0A0A0A]">Password Berhasil Diperbarui!</h3>
-                  <p className="text-xs text-[#6B6B6B] leading-relaxed">
+                  <h3 className="font-bold text-sm text-ink">Password Berhasil Diperbarui!</h3>
+                  <p className="text-xs text-muted-text leading-relaxed">
                     Silakan masuk kembali dengan nomor WhatsApp Anda dan kata sandi baru yang telah dibuat.
                   </p>
                 </div>
                 <div className="pt-2">
                   <Link href="/login">
-                    <Button variant="primary" className="w-full text-xs font-bold">
+                    <Button variant="primary" className="w-full text-xs">
                       <span>Masuk Sekarang</span>
-                      <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </Button>
                   </Link>
                 </div>
               </div>
             ) : !token ? (
               <div className="text-center py-4 space-y-3">
-                <p className="text-xs text-red-600">
+                <p className="text-xs text-rose-600">
                   Tautan tidak valid. Harap gunakan tautan reset password lengkap yang dikirimkan ke WhatsApp Anda.
                 </p>
                 <Link href="/forgot-password">
@@ -116,17 +113,17 @@ function ResetPasswordPageContent() {
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#0A0A0A] mb-1.5">
+                  <label className="block text-xs font-semibold text-ink mb-1.5">
                     Password Baru
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 absolute left-3 top-3 text-[#9C9C9C]" />
+                    <Lock className="w-4 h-4 absolute left-3.5 top-3.5 sm:top-3 text-muted-text" />
                     <Input
                       type="password"
-                      placeholder="Minimal 6 karakter"
+                      placeholder="Minimal 8 karakter"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="pl-9"
+                      className="pl-10"
                       disabled={loading}
                       autoComplete="new-password"
                     />
@@ -134,24 +131,24 @@ function ResetPasswordPageContent() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#0A0A0A] mb-1.5">
+                  <label className="block text-xs font-semibold text-ink mb-1.5">
                     Konfirmasi Password Baru
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 absolute left-3 top-3 text-[#9C9C9C]" />
+                    <Lock className="w-4 h-4 absolute left-3.5 top-3.5 sm:top-3 text-muted-text" />
                     <Input
                       type="password"
                       placeholder="Ulangi password baru"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="pl-9"
+                      className="pl-10"
                       disabled={loading}
                       autoComplete="new-password"
                     />
                   </div>
                 </div>
 
-                <Button type="submit" className="w-full font-bold text-xs" isLoading={loading}>
+                <Button type="submit" className="w-full text-xs" isLoading={loading}>
                   Simpan Password Baru
                 </Button>
               </form>
@@ -167,7 +164,7 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center p-4 bg-[#FAFAFA] text-xs text-[#9C9C9C]">
+        <div className="min-h-screen flex items-center justify-center p-4 bg-cream text-xs text-muted-text">
           Menyiapkan halaman reset password...
         </div>
       }

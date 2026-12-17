@@ -346,7 +346,7 @@ Jika ingin memperpanjang paket atau upgrade agar mendapatkan kuota maksimal kemb
 			var id, uID, pID, pName, phone, uName, expAt string
 			if err := rowsRem.Scan(&id, &uID, &pID, &pName, &phone, &uName, &expAt); err == nil {
 				if s.outbox != nil {
-					dedup := fmt.Sprintf("sub_expiring_h1_%s", id)
+					dedup := fmt.Sprintf("sub_expiring_h1_%s_%s", id, expAt)
 					msg := fmt.Sprintf(`Halo %s! ⏰ Paket langganan *%s* kamu akan berakhir dalam 24 jam ke depan.
 
 Untuk menjaga kuota tugas & notifikasi pengingat WhatsApp tetap maksimal tanpa jeda, kamu bisa memperpanjang paket kapan saja melalui menu Langganan di web Task Reminder. 💪`, uName, pName)

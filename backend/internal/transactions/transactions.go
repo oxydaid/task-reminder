@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"path"
 	"strings"
 	"time"
 
@@ -324,7 +325,8 @@ func (h *Handler) UploadProof(c *fiber.Ctx) error {
 		})
 	}
 
-	if req.FilePath == "" {
+	// Admins open this as a link, so accept only files from our own upload folder.
+	if !strings.HasPrefix(req.FilePath, "/uploads/proofs/") || path.Clean(req.FilePath) != req.FilePath {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
 			"error":   fiber.Map{"code": "VALIDATION_ERROR", "message": "File bukti pembayaran wajib disertakan"},
@@ -402,7 +404,7 @@ func (h *Handler) UploadProof(c *fiber.Ctx) error {
 
 	// Notify admins in background goroutine to keep client response swift
 	go func() {
-		h.notifyAdminsPaymentProof(code, user.Name, user.WhatsAppNumber, planName, totalAmount)
+		h.notifyAdminsPaymentProof(proofID, code, user.Name, user.WhatsAppNumber, planName, totalAmount)
 	}()
 
 	return c.JSON(fiber.Map{
@@ -797,7 +799,7 @@ func (h *Handler) Reject(c *fiber.Ctx) error {
 %s
 
 Jika ada kendala atau Anda ingin mengunggah bukti pembayaran yang benar, silakan kunjungi halaman detail transaksi di web Task Reminder. Terima kasih.`, userName, code, planName, req.Reason)
-		_, _ = h.outbox.Enqueue(userPhone, msg, "", fmt.Sprintf("tx_rejected_%s", txID))
+		_, _ = h.outbox.Enqueue(userPhone, msg, "", fmt.Sprintf("tx_rejected_%s_%s", txID, nowStr))
 	}
 
 	return c.JSON(fiber.Map{
@@ -888,7 +890,7 @@ Menunggu transfer dari user.`, code, userName, userPhone, planName, formatRupiah
 	}
 }
 
-func (h *Handler) notifyAdminsPaymentProof(code, userName, userPhone, planName string, total int) {
+func (h *Handler) notifyAdminsPaymentProof(proofID, code, userName, userPhone, planName string, total int) {
 	if h.outbox == nil {
 		return
 	}
@@ -926,7 +928,7 @@ User telah mengunggah bukti pembayaran:
 Silakan tinjau dan verifikasi pembayaran di dashboard admin Task Reminder!`, code, userName, userPhone, planName, formatRupiah(total))
 
 	for _, a := range admins {
-		dedup := fmt.Sprintf("admin_proof_%s_%s", code, a.phone)
+		dedup := fmt.Sprintf("admin_proof_%s_%s", proofID, a.phone)
 		_, _ = h.outbox.Enqueue(a.phone, msg, "", dedup)
 	}
 }

@@ -9,8 +9,9 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   isAdmin: boolean;
-  login: (whatsapp_number: string, password: string) => Promise<User>;
-  register: (name: string, whatsapp_number: string, password: string) => Promise<User>;
+  /** Resolves null when a WhatsApp code was sent; call again with that otp. */
+  login: (whatsapp_number: string, password: string, otp?: string) => Promise<User | null>;
+  register: (name: string, whatsapp_number: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<User | null>;
 }
@@ -40,11 +41,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const login = useCallback(
-    async (whatsapp_number: string, password: string): Promise<User> => {
-      const res = await api.post<{ user: User; token: string }>("/auth/login", {
+    async (whatsapp_number: string, password: string, otp?: string): Promise<User | null> => {
+      const res = await api.post<{ user?: User }>("/auth/login", {
         whatsapp_number,
         password,
+        otp,
       });
+      if (!res.user) return null;
       setUser(res.user);
       return res.user;
     },
@@ -52,14 +55,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const register = useCallback(
-    async (name: string, whatsapp_number: string, password: string): Promise<User> => {
-      const res = await api.post<{ user: User; token: string }>("/auth/register", {
-        name,
-        whatsapp_number,
-        password,
-      });
-      setUser(res.user);
-      return res.user;
+    async (name: string, whatsapp_number: string, password: string): Promise<void> => {
+      await api.post("/auth/register", { name, whatsapp_number, password });
     },
     []
   );

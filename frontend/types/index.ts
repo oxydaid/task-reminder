@@ -214,10 +214,12 @@ export interface WhatsAppStatus {
   is_connected: boolean;
   is_logged_in: boolean;
   phone_number?: string;
-  qr_code?: string;
-  qr_code_image?: string;
   last_error?: string;
-  last_connected?: string;
+  gateway_url: string;
+  device_id: string;
+  saved_device_id: string;
+  username: string;
+  password_set: boolean;
 }
 
 export interface AdminUserItem extends User {

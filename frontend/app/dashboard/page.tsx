@@ -10,20 +10,29 @@ import {
   ListTodo,
   Plus,
   BookOpen,
-  ArrowRight,
   Check,
   Calendar,
   Sparkles,
-  CreditCard,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { api, subscriptionsApi } from "@/lib/api";
-import { DashboardSummary, Task, UserUsage } from "@/types";
+import { DashboardSummary, UserUsage } from "@/types";
 import { formatDateWIB, formatTimeRemaining } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+
+function getMeterColor(count: number, limit: number) {
+  if (limit <= 0) return "bg-sage-600";
+  if (count > limit) return "bg-rose-500";
+  if (count === limit) return "bg-amber-500";
+  return "bg-sage-600";
+}
+
+function getMeterPercent(count: number, limit: number) {
+  if (limit <= 0) return 0;
+  return Math.min(100, Math.round((count / limit) * 100));
+}
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -41,7 +50,6 @@ export default function DashboardPage() {
 
   const fetchDashboardData = useCallback(async () => {
     try {
-      // Menggunakan cache 1 menit untuk instant load, dan refresh di background
       const [sumData, useData] = await Promise.allSettled([
         api.getCached<DashboardSummary>("/dashboard/summary", 60 * 1000),
         subscriptionsApi.getCurrent(),
@@ -53,7 +61,7 @@ export default function DashboardPage() {
       if (useData.status === "fulfilled") {
         setUsage(useData.value);
       }
-    } catch (err: any) {
+    } catch {
       toast.error("Gagal memuat ringkasan dashboard");
     } finally {
       setLoading(false);
@@ -82,7 +90,7 @@ export default function DashboardPage() {
 
   if (authLoading || (loading && !summary)) {
     return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex justify-center items-center min-h-[50vh] text-sm text-[#9C9C9C]">
+      <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 flex justify-center items-center min-h-[50vh] text-sm text-muted-text">
         Memuat dashboard...
       </div>
     );
@@ -91,240 +99,334 @@ export default function DashboardPage() {
   const hasOverdue = (summary?.overdue_tasks || 0) > 0;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-28 md:pb-8">
-      {/* Welcome & Quick actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+    <div className="mx-auto max-w-6xl px-5 py-8 pb-28 sm:px-8 md:pb-12 lg:py-10">
+      {/* Greeting */}
+      <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0A0A0A]">
-            Halo, {user?.name} 👋
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sage-700">
+            Ringkasan hari ini
+          </p>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+            Halo, {user?.name}! 👋
           </h1>
-          <p className="text-xs sm:text-sm text-[#6B6B6B] mt-1">
+          <p className="mt-2 max-w-lg text-sm leading-6 text-muted-text sm:text-base">
             Berikut ringkasan jadwal deadline dan tugas kuliah aktif Anda.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap gap-3">
           <Link href="/dashboard/courses">
-            <Button variant="secondary" size="sm">
-              <BookOpen className="w-4 h-4 mr-1.5 text-[#6366F1]" />
-              Mata Kuliah
+            <Button variant="outline" className="gap-2">
+              <BookOpen className="h-4 w-4 text-sage-700" />
+              <span>Mata Kuliah</span>
             </Button>
           </Link>
           <Link href="/dashboard/tasks">
-            <Button size="sm">
-              <Plus className="w-4 h-4 mr-1" />
-              Kelola Tugas
+            <Button className="gap-2 hover:-translate-y-0.5">
+              <Plus className="h-4 w-4" />
+              <span>Kelola Tugas</span>
             </Button>
           </Link>
         </div>
-      </div>
+      </section>
 
       {/* Overdue alert banner if any */}
       {hasOverdue ? (
-        <div className="mb-6 p-4 rounded-[12px] bg-red-50/80 border border-red-200 text-red-800 flex items-start gap-3 shadow-xs">
-          <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-          <div className="text-xs leading-relaxed flex-1">
-            <strong className="font-semibold block text-sm text-red-900 mb-0.5">
-              Perhatian: Ada {summary?.overdue_tasks} tugas yang melewati deadline!
-            </strong>
-            Tugas yang terlambat ditandai warna merah. Selesaikan atau perbarui tenggat waktu agar catatan Anda tetap rapi.
+        <section className="mt-6 rounded-3xl border border-rose-200 bg-rose-50/90 p-5 text-rose-900 shadow-card flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="flex items-start gap-3 flex-1">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+              <AlertTriangle className="w-5 h-5" />
+            </span>
+            <div className="text-xs leading-relaxed">
+              <strong className="font-bold block text-sm text-rose-950 mb-0.5">
+                Perhatian: Ada {summary?.overdue_tasks} tugas yang melewati deadline!
+              </strong>
+              Tugas yang terlambat ditandai warna merah. Selesaikan atau perbarui tenggat waktu agar catatan Anda tetap rapi.
+            </div>
           </div>
-          <Link href="/dashboard/tasks?status=pending">
-            <Button variant="destructive" size="sm" className="shrink-0 text-xs h-7">
+          <Link href="/dashboard/tasks?status=pending" className="shrink-0">
+            <Button variant="destructive" size="sm" className="w-full sm:w-auto text-xs">
               Lihat Tugas
             </Button>
           </Link>
-        </div>
+        </section>
       ) : null}
 
-      {/* Subscription Quota Widget */}
+      {/* Plan Card with 3 Live Quota Meters */}
       {usage ? (
-        <div className="mb-6 p-4 rounded-[12px] bg-white border border-[#E8E8EC] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[8px] bg-indigo-50 border border-indigo-100 flex items-center justify-center text-[#6366F1] shrink-0">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-sm text-[#0A0A0A]">
-                  Paket {usage.active_plan.name}
-                </span>
-                <Badge
-                  variant={usage.subscription?.status === "active" ? "success" : "secondary"}
-                  className="text-[10px] py-0"
-                >
-                  {usage.subscription?.subscription_type === "trial" ? "Trial" : usage.subscription?.status || "Active"}
-                </Badge>
-              </div>
-              <div className="text-xs text-[#6B6B6B] mt-0.5 flex items-center gap-3 flex-wrap">
-                <span>
-                  Matkul: <strong>{usage.course_count}</strong>/{usage.course_limit}
-                </span>
-                <span>•</span>
-                <span>
-                  Tugas: <strong>{usage.task_count}</strong>/{usage.task_limit}
-                </span>
-                <span>•</span>
-                <span>
-                  Notif WA: <strong>{usage.notification_count}</strong>/{usage.notification_limit}
-                </span>
-                {usage.days_remaining > 0 ? (
-                  <>
-                    <span>•</span>
-                    <span className="text-[#6366F1] font-medium">
-                      Sisa {usage.days_remaining} hari
-                    </span>
-                  </>
-                ) : null}
+        <section className="mt-8 overflow-hidden rounded-3xl border border-white bg-white shadow-card">
+          <div className="flex flex-col gap-6 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-4">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cream text-sage-700">
+                <Sparkles className="h-6 w-6" />
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-lg font-extrabold text-ink">
+                    Paket {usage.active_plan.name}
+                  </h2>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    {usage.subscription?.subscription_type === "trial"
+                      ? "Trial"
+                      : usage.subscription?.status === "active"
+                      ? "Aktif"
+                      : usage.subscription?.status || "Aktif"}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs sm:text-sm text-muted-text">
+                  {usage.days_remaining > 0
+                    ? `Masa aktif tersisa ${usage.days_remaining} hari lagi.`
+                    : "Pantau pemakaian kuota paketmu bulan ini."}
+                </p>
               </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Link href="/dashboard/subscription">
-              <Button variant="outline" size="xs" className="h-8 text-xs">
-                Detail Kuota
-              </Button>
-            </Link>
-            <Link href="/pricing">
-              <Button variant="primary" size="xs" className="h-8 text-xs font-semibold">
-                Upgrade Paket
-              </Button>
-            </Link>
+            {/* Quota meters */}
+            <div className="grid flex-1 gap-4 sm:grid-cols-3 lg:max-w-xl">
+              <div>
+                <div className="flex items-baseline justify-between text-xs font-semibold">
+                  <span className="text-muted-text">Matkul</span>
+                  <span>
+                    <span className="text-sm font-bold text-ink">{usage.course_count}</span>
+                    <span className="text-muted-text">/{usage.course_limit}</span>
+                  </span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-sage-100">
+                  <div
+                    className={`h-2 rounded-full transition-all ${getMeterColor(
+                      usage.course_count,
+                      usage.course_limit
+                    )}`}
+                    style={{
+                      width: `${getMeterPercent(usage.course_count, usage.course_limit)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-baseline justify-between text-xs font-semibold">
+                  <span className="text-muted-text">Tugas</span>
+                  <span>
+                    <span className="text-sm font-bold text-ink">{usage.task_count}</span>
+                    <span className="text-muted-text">/{usage.task_limit}</span>
+                  </span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-sage-100">
+                  <div
+                    className={`h-2 rounded-full transition-all ${getMeterColor(
+                      usage.task_count,
+                      usage.task_limit
+                    )}`}
+                    style={{
+                      width: `${getMeterPercent(usage.task_count, usage.task_limit)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-baseline justify-between text-xs font-semibold">
+                  <span className="text-muted-text">Notif WA</span>
+                  <span>
+                    <span className="text-sm font-bold text-ink">{usage.notification_count}</span>
+                    <span className="text-muted-text">/{usage.notification_limit}</span>
+                  </span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-sage-100">
+                  <div
+                    className={`h-2 rounded-full transition-all ${getMeterColor(
+                      usage.notification_count,
+                      usage.notification_limit
+                    )}`}
+                    style={{
+                      width: `${getMeterPercent(
+                        usage.notification_count,
+                        usage.notification_limit
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <Link href="/dashboard/subscription" className="flex-1 sm:flex-none">
+                <Button variant="outline" className="w-full sm:w-auto">
+                  Detail Kuota
+                </Button>
+              </Link>
+              <Link href="/pricing" className="flex-1 sm:flex-none">
+                <Button className="w-full sm:w-auto bg-sage-700 hover:bg-sage-800">
+                  Upgrade Paket
+                </Button>
+              </Link>
+            </div>
           </div>
-        </div>
+        </section>
       ) : null}
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <Card>
-          <div className="flex items-center justify-between pb-2">
-            <span className="text-xs font-medium text-[#6B6B6B]">Tugas Aktif</span>
-            <ListTodo className="w-4 h-4 text-[#6366F1]" />
+      {/* Stats */}
+      <section className="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <article className="rounded-3xl border border-white bg-white p-5 shadow-card">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs sm:text-sm font-semibold text-muted-text">Tugas Aktif</p>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sage-100 text-sage-700">
+              <ListTodo className="h-5 w-5" />
+            </span>
           </div>
-          <div className="text-2xl font-bold text-[#0A0A0A]">{summary?.active_tasks || 0}</div>
-          <span className="text-[11px] text-[#9C9C9C] mt-1 block">Perlu diselesaikan</span>
-        </Card>
+          <p className="mt-4 sm:mt-5 text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
+            {summary?.active_tasks || 0}
+          </p>
+          <p className="mt-1 text-xs text-muted-text">Perlu diselesaikan</p>
+        </article>
 
-        <Card>
-          <div className="flex items-center justify-between pb-2">
-            <span className="text-xs font-medium text-[#6B6B6B]">Mendekati Deadline</span>
-            <Clock className="w-4 h-4 text-amber-500" />
+        <article className="rounded-3xl border border-white bg-white p-5 shadow-card">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs sm:text-sm font-semibold text-muted-text">Mendekati Deadline</p>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+              <Clock className="h-5 w-5" />
+            </span>
           </div>
-          <div className="text-2xl font-bold text-amber-600">{summary?.nearing_tasks || 0}</div>
-          <span className="text-[11px] text-[#9C9C9C] mt-1 block">Dalam 48 jam ke depan</span>
-        </Card>
+          <p className="mt-4 sm:mt-5 text-3xl sm:text-4xl font-extrabold tracking-tight text-amber-600">
+            {summary?.nearing_tasks || 0}
+          </p>
+          <p className="mt-1 text-xs text-muted-text">Dalam 48 jam ke depan</p>
+        </article>
 
-        <Card>
-          <div className="flex items-center justify-between pb-2">
-            <span className="text-xs font-medium text-[#6B6B6B]">Terlambat</span>
-            <AlertTriangle className="w-4 h-4 text-red-500" />
+        <article className="rounded-3xl border border-white bg-white p-5 shadow-card">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs sm:text-sm font-semibold text-muted-text">Terlambat</p>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-500">
+              <AlertTriangle className="h-5 w-5" />
+            </span>
           </div>
-          <div className={`text-2xl font-bold ${hasOverdue ? "text-red-600" : "text-[#0A0A0A]"}`}>
+          <p className="mt-4 sm:mt-5 text-3xl sm:text-4xl font-extrabold tracking-tight text-rose-500">
             {summary?.overdue_tasks || 0}
-          </div>
-          <span className="text-[11px] text-[#9C9C9C] mt-1 block">Melewati batas waktu</span>
-        </Card>
+          </p>
+          <p className="mt-1 text-xs text-muted-text">Melewati batas waktu</p>
+        </article>
 
-        <Card>
-          <div className="flex items-center justify-between pb-2">
-            <span className="text-xs font-medium text-[#6B6B6B]">Telah Selesai</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+        <article className="rounded-3xl border border-white bg-white p-5 shadow-card">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs sm:text-sm font-semibold text-muted-text">Telah Selesai</p>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="h-5 w-5" />
+            </span>
           </div>
-          <div className="text-2xl font-bold text-emerald-600">{summary?.completed_tasks || 0}</div>
-          <span className="text-[11px] text-[#9C9C9C] mt-1 block">Tugas terselesaikan</span>
-        </Card>
-      </div>
+          <p className="mt-4 sm:mt-5 text-3xl sm:text-4xl font-extrabold tracking-tight text-emerald-600">
+            {summary?.completed_tasks || 0}
+          </p>
+          <p className="mt-1 text-xs text-muted-text">Tugas terselesaikan</p>
+        </article>
+      </section>
 
-      {/* Upcoming tasks section */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
+      {/* Upcoming tasks */}
+      <section className="mt-10">
+        <div className="flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-[#0A0A0A]">Tugas Terdekat</h2>
-            <p className="text-xs text-[#6B6B6B]">Daftar tugas yang deadline-nya paling dekat</p>
+            <h2 className="text-xl font-extrabold text-ink">Tugas Terdekat</h2>
+            <p className="mt-1 text-sm text-muted-text">
+              Daftar tugas yang deadline-nya paling dekat
+            </p>
           </div>
-          <Link href="/dashboard/tasks" className="text-xs font-medium text-[#6366F1] hover:underline flex items-center gap-1 shrink-0">
-            <span>Lihat semua</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+          <Link
+            href="/dashboard/tasks"
+            className="shrink-0 text-sm font-bold text-sage-700 transition hover:text-sage-800"
+          >
+            Lihat semua →
           </Link>
         </div>
 
         {!summary?.upcoming_tasks || summary.upcoming_tasks.length === 0 ? (
-          <Card className="text-center py-12">
-            <div className="w-12 h-12 rounded-full bg-zinc-100 flex items-center justify-center mx-auto text-[#9C9C9C] mb-3">
-              <CheckCircle2 className="w-6 h-6 text-emerald-500" />
-            </div>
-            <h3 className="text-sm font-semibold text-[#0A0A0A]">Tidak Ada Tugas Pending</h3>
-            <p className="text-xs text-[#6B6B6B] mt-1 max-w-sm mx-auto">
-              Semua tugas telah diselesaikan atau Anda belum menambahkan tugas baru.
-            </p>
-            <div className="mt-4">
-              <Link href="/dashboard/tasks">
-                <Button size="sm">
-                  <Plus className="w-4 h-4 mr-1" />
-                  Tambah Tugas Sekarang
-                </Button>
+          <div className="relative mt-5 overflow-hidden rounded-3xl border border-white bg-white shadow-card">
+            <div className="dot-pattern absolute inset-0 opacity-50" />
+            <div className="relative flex flex-col items-center px-6 py-16 text-center sm:py-20">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sage-100 text-sage-700 ring-8 ring-sage-50">
+                <CheckCircle2 className="h-7 w-7" />
+              </span>
+              <h3 className="mt-6 text-lg font-extrabold text-ink">
+                Tidak Ada Tugas Pending
+              </h3>
+              <p className="mt-2 max-w-sm text-sm leading-6 text-muted-text">
+                Semua tugas telah diselesaikan atau Anda belum menambahkan tugas baru.
+              </p>
+              <Link
+                href="/dashboard/tasks"
+                className="mt-7 inline-flex items-center gap-2 rounded-xl bg-sage-600 px-5 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:bg-sage-700"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Tambah Tugas Sekarang</span>
               </Link>
             </div>
-          </Card>
+          </div>
         ) : (
-          <div className="space-y-3">
+          <div className="mt-5 space-y-3">
             {summary.upcoming_tasks.map((task) => {
               const remaining = formatTimeRemaining(task.deadline_at);
               return (
                 <div
                   key={task.id}
-                  className="flex items-center justify-between p-4 bg-white rounded-[12px] border border-[#E8E8EC] transition-all hover:border-zinc-300 shadow-xs"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 bg-white rounded-3xl border border-sage-200/60 shadow-card transition-all hover:border-sage-300"
                 >
-                  <div className="flex items-start gap-3 min-w-0">
+                  <div className="flex items-start gap-3.5 min-w-0">
                     <button
+                      type="button"
                       onClick={() => handleToggleComplete(task.id)}
                       title="Tandai selesai"
-                      className="mt-0.5 w-5 h-5 rounded-[4px] border border-zinc-300 flex items-center justify-center text-transparent hover:text-zinc-400 hover:border-[#6366F1] transition-colors shrink-0"
+                      className="mt-0.5 w-6 h-6 rounded-lg border-2 border-sage-300 flex items-center justify-center text-transparent hover:text-sage-600 hover:border-sage-600 hover:bg-sage-50 transition-colors shrink-0 cursor-pointer"
                     >
-                      <Check className="w-3.5 h-3.5" />
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     </button>
 
                     <div className="min-w-0 flex-1">
-                      <h3 className="font-semibold text-sm text-[#0A0A0A] break-words">
+                      <h3 className="font-bold text-sm sm:text-base text-ink break-words">
                         {task.title}
                       </h3>
 
-                      <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                      <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
                         {task.course_name ? (
                           <span
-                            className="px-2 py-0.5 text-[10px] font-medium rounded-[4px] text-white shrink-0"
-                            style={{ backgroundColor: task.course_color || "#6366F1" }}
+                            className="px-2.5 py-0.5 text-[11px] font-bold rounded-full text-white shrink-0"
+                            style={{ backgroundColor: task.course_color || "#7C8B7D" }}
                           >
                             {task.course_name}
                           </span>
                         ) : null}
                         {task.is_overdue ? (
-                          <Badge variant="error" className="text-[10px] py-0 px-1.5">Terlambat</Badge>
+                          <Badge variant="error" className="text-[11px]">
+                            Terlambat
+                          </Badge>
                         ) : null}
                       </div>
 
-                      <div className="flex items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-[#6B6B6B] flex-wrap">
-                        <span className="flex items-center gap-1 whitespace-nowrap">
-                          <Calendar className="w-3.5 h-3.5 text-[#9C9C9C]" />
+                      <div className="flex items-center gap-x-4 gap-y-1 mt-2 text-xs text-muted-text flex-wrap">
+                        <span className="flex items-center gap-1.5 whitespace-nowrap">
+                          <Calendar className="w-3.5 h-3.5 text-sage-500" />
                           {formatDateWIB(task.deadline_at)}
                         </span>
-                        <span className={`font-medium whitespace-nowrap ${remaining.isPast ? "text-red-600" : "text-amber-600"}`}>
-                          <Clock className="w-3.5 h-3.5 inline mr-1" />
+                        <span
+                          className={`font-bold whitespace-nowrap flex items-center gap-1 ${
+                            remaining.isPast ? "text-rose-600" : "text-amber-600"
+                          }`}
+                        >
+                          <Clock className="w-3.5 h-3.5" />
                           {remaining.label}
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 ml-4 shrink-0">
+                  <div className="flex items-center justify-end sm:ml-4 shrink-0">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handleToggleComplete(task.id)}
-                      className="text-xs"
+                      className="w-full sm:w-auto text-xs"
                     >
-                      Selesai
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Tandai Selesai</span>
                     </Button>
                   </div>
                 </div>
@@ -332,7 +434,7 @@ export default function DashboardPage() {
             })}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

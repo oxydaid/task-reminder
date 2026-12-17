@@ -30,7 +30,6 @@ export function Pagination({
   const startItem = (currentPage - 1) * itemsPerPage + 1;
   const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
-  // Generate page numbers with ellipsis if there are many pages
   const getPageNumbers = () => {
     const pages: (number | string)[] = [];
     const maxVisible = 5;
@@ -64,37 +63,35 @@ export function Pagination({
 
   return (
     <div
-      className={`flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-[#E8E8EC] text-xs text-[#6B6B6B] ${className}`}
+      className={`flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-sage-200/70 text-xs text-muted-text ${className}`}
     >
-      {/* Information text */}
       <div className="font-medium text-center sm:text-left">
-        Menampilkan <strong className="text-[#0A0A0A]">{startItem}</strong> -{" "}
-        <strong className="text-[#0A0A0A]">{endItem}</strong> dari{" "}
-        <strong className="text-[#0A0A0A]">{totalItems}</strong> {itemName}
+        Menampilkan <strong className="text-ink">{startItem}</strong> -{" "}
+        <strong className="text-ink">{endItem}</strong> dari{" "}
+        <strong className="text-ink">{totalItems}</strong> {itemName}
       </div>
 
-      {/* Navigation Controls */}
       <div className="flex items-center gap-1.5">
         <Button
           variant="secondary"
           size="sm"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
-          className="h-8 px-2.5 text-xs font-normal"
+          className="h-8 px-2.5 text-xs font-semibold"
           aria-label="Halaman sebelumnya"
         >
           <ChevronLeft className="w-3.5 h-3.5 mr-1" />
-          <span>Sebelumnya</span>
+          <span className="hidden xs:inline">Sebelumnya</span>
+          <span className="xs:hidden">Prev</span>
         </Button>
 
-        {/* Desktop Page Numbers */}
         <div className="hidden sm:flex items-center gap-1">
           {pages.map((p, idx) => {
             if (p === "...") {
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="px-2 py-1 text-zinc-400 select-none"
+                  className="px-2 py-1 text-muted-text select-none"
                 >
                   ...
                 </span>
@@ -107,10 +104,10 @@ export function Pagination({
                 key={pageNum}
                 type="button"
                 onClick={() => onPageChange(pageNum)}
-                className={`w-8 h-8 rounded-[6px] text-xs font-semibold transition-all ${
+                className={`w-8 h-8 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   isActive
-                    ? "bg-[#6366F1] text-white shadow-xs"
-                    : "text-[#6B6B6B] hover:text-[#0A0A0A] hover:bg-zinc-100"
+                    ? "bg-sage-600 text-white shadow-card"
+                    : "text-muted-text hover:text-ink hover:bg-sage-100"
                 }`}
               >
                 {pageNum}
@@ -119,8 +116,7 @@ export function Pagination({
           })}
         </div>
 
-        {/* Mobile Page Indicator */}
-        <span className="sm:hidden text-xs font-semibold px-2 text-[#0A0A0A]">
+        <span className="sm:hidden text-xs font-bold px-2.5 text-ink">
           {currentPage} / {totalPages}
         </span>
 
@@ -129,10 +125,11 @@ export function Pagination({
           size="sm"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= totalPages}
-          className="h-8 px-2.5 text-xs font-normal"
+          className="h-8 px-2.5 text-xs font-semibold"
           aria-label="Halaman selanjutnya"
         >
-          <span>Selanjutnya</span>
+          <span className="hidden xs:inline">Selanjutnya</span>
+          <span className="xs:hidden">Next</span>
           <ChevronRight className="w-3.5 h-3.5 ml-1" />
         </Button>
       </div>

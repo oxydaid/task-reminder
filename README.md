@@ -1,6 +1,6 @@
 # ✨ Task Reminder ✨
 
-> Aplikasi pengelolaan tugas kuliah dan pengingat deadline otomatis langsung ke WhatsApp, dibangun dengan arsitektur modern berkinerja tinggi: **Next.js (App Router) + Go (Fiber & whatsmeow) + SQLite**.
+> Aplikasi pengelolaan tugas kuliah dan pengingat deadline otomatis langsung ke WhatsApp, dibangun dengan arsitektur modern berkinerja tinggi: **Next.js (App Router) + Go (Fiber) + GOWA + SQLite**.
 
 ---
 
@@ -18,7 +18,7 @@ Browser / PWA (Mobile & Desktop)
    Go Fiber Backend
         ├──── SQLite Database (modernc.org/sqlite - Pure Go)
         ├──── Internal Go Deadline Scheduler (Asia/Jakarta)
-        └──── WhatsApp Gateway (whatsmeow Multi-Device)
+        └──── WhatsApp Gateway (GOWA, via HTTP)
                     │
                     ▼
           Pesan Pengingat WhatsApp
@@ -36,7 +36,7 @@ Browser / PWA (Mobile & Desktop)
 - **Bahasa:** Go (Golang)
 - **Framework HTTP:** Fiber v2
 - **Database:** SQLite dengan foreign keys aktif & WAL mode via driver pure-Go (`modernc.org/sqlite`), tanpa memerlukan compiler CGO/GCC
-- **WhatsApp Gateway:** `go.mau.fi/whatsmeow` dengan penyimpanan multi-device SQLite persisten
+- **WhatsApp Gateway:** server [GOWA](https://docs.gowaoss.dev) terpisah, diakses lewat REST API dengan Basic Auth
 - **Scheduler:** Goroutine scheduler internal yang memeriksa tenggat tugas secara akurat pada zona waktu `Asia/Jakarta`
 - **Autentikasi & Keamanan:** Session berbasis cookie `HttpOnly`, `SameSite: Lax`, hashing password menggunakan `bcrypt`, serta isolasi data antarpengguna
 
@@ -81,7 +81,7 @@ Browser / PWA (Mobile & Desktop)
 - **Ringkasan Admin (`/admin`):** Pantau jumlah pengguna, status gateway WhatsApp, dan paket aktif.
 - **Kelola Pengguna (`/admin/users`):** Pencarian user, tambah user manual, ubah role admin/user, aktivasi akun, dan hapus user (dengan proteksi terhadap diri sendiri).
 - **Manage Plans (`/admin/plans`):** Konfigurasi daftar paket penawaran, penetapan harga Rupiah, kuota kuliah, dan kuota tugas.
-- **WhatsApp Gateway (`/admin/whatsapp`):** Memulai proses pairing dengan QR code real-time, melihat status login, dan memutus sesi bot.
+- **WhatsApp Gateway (`/admin/whatsapp`):** Melihat status dan konfigurasi GOWA, serta mengisi Device ID (opsional, hanya jika GOWA punya lebih dari 1 perangkat). Login perangkat dilakukan di dashboard GOWA.
 
 ---
 
@@ -107,7 +107,7 @@ Backend akan aktif di `http://127.0.0.1:8080` dan menginisialisasi database SQLi
 
 Akun admin bawaan (default seed):
 - **Nomor WhatsApp:** `6281234567890`
-- **Password:** `adminpassword123`
+- **Password:** sesuai `ADMIN_PASSWORD` yang Anda isi (wajib, minimal 8 karakter)
 
 ### 3. Menjalankan Frontend Next.js
 Buka terminal baru:
@@ -150,10 +150,14 @@ Gunakan konfigurasi egg yang tersedia di `pterodactyl-egg.json`:
 | `PORT` | `3000` | Port publik aplikasi (Next.js) |
 | `BACKEND_PORT` | `8080` | Port internal Go Fiber |
 | `DATABASE_PATH` | `/app/data/task-reminder.sqlite` | Lokasi file SQLite utama |
-| `WHATSAPP_STORE_PATH` | `/app/data/whatsapp.sqlite` | Lokasi penyimpanan sesi whatsmeow |
+| `GOWA_URL` | `https://gowa.oxyda.my.id` | Alamat server GOWA |
+| `GOWA_USERNAME` | - | Username Basic Auth GOWA |
+| `GOWA_PASSWORD` | - | Password Basic Auth GOWA |
 | `APP_TIMEZONE` | `Asia/Jakarta` | Zona waktu aplikasi |
 | `ADMIN_PHONE` | `6281234567890` | Nomor admin awal |
-| `ADMIN_PASSWORD` | `adminpassword123` | Password admin awal |
+| `ADMIN_PASSWORD` | - | Password admin awal (wajib, minimal 8 karakter) |
+| `FRONTEND_URL` | - | Alamat web untuk tautan reset password |
+| `ADMIN_OTP` | `false` | `true`: login admin wajib kode OTP WhatsApp |
 
 ---
 

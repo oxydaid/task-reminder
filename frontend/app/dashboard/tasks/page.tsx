@@ -7,12 +7,10 @@ import {
   Search,
   Check,
   Calendar,
-  AlertCircle,
   Clock,
   Trash2,
   Edit2,
   CheckCircle2,
-  Filter,
   SlidersHorizontal,
   X,
   RotateCcw,
@@ -20,7 +18,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
-import { Task, Course, TaskPriority, TaskStatus } from "@/types";
+import { Task, Course, TaskPriority } from "@/types";
 import { formatDateWIB, formatTimeRemaining } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,7 +38,6 @@ export default function TasksPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Filters
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [courseFilter, setCourseFilter] = useState<string>("all");
@@ -66,12 +63,10 @@ export default function TasksPage() {
     setCurrentPage(1);
   }, []);
 
-  // Dialog states
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [deletingTask, setDeletingTask] = useState<Task | null>(null);
 
-  // Form states
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -83,7 +78,6 @@ export default function TasksPage() {
   });
   const [submitting, setSubmitting] = useState(false);
 
-  // Parallel fetch to eliminate waterfalls per vercel best practices
   const loadData = useCallback(async () => {
     try {
       const [tasksRes, coursesRes] = await Promise.all([
@@ -109,7 +103,6 @@ export default function TasksPage() {
     }
   }, [user, authLoading, router, loadData]);
 
-  // Derived state: calculate filtered tasks during render
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
       if (statusFilter !== "all" && t.status !== statusFilter) return false;
@@ -128,14 +121,12 @@ export default function TasksPage() {
 
   const totalPages = Math.max(1, Math.ceil(filteredTasks.length / ITEMS_PER_PAGE));
 
-  // Reset to page 1 if current page exceeds total pages
   useEffect(() => {
     if (currentPage > totalPages) {
       setCurrentPage(1);
     }
   }, [totalPages, currentPage]);
 
-  // Reset to page 1 when search or filters change
   const handleSearchChange = (val: string) => {
     setSearch(val);
     setCurrentPage(1);
@@ -159,7 +150,6 @@ export default function TasksPage() {
   }, [filteredTasks, currentPage, ITEMS_PER_PAGE]);
 
   const handleOpenCreate = () => {
-    // Default deadline: tomorrow at 23:59
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     const dateStr = tomorrow.toISOString().slice(0, 10) + "T23:59";
@@ -178,7 +168,6 @@ export default function TasksPage() {
 
   const handleOpenEdit = (task: Task) => {
     setEditingTask(task);
-    // Convert deadline ISO to local format YYYY-MM-DDTHH:mm
     const date = new Date(task.deadline_at);
     const localIso = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
       .toISOString()
@@ -283,69 +272,71 @@ export default function TasksPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 flex justify-center text-sm text-[#9C9C9C]">
+      <div className="max-w-6xl mx-auto px-5 sm:px-8 py-12 flex justify-center text-sm text-muted-text">
         Memuat daftar tugas...
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-28 md:pb-8">
+    <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 pb-32 md:pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0A0A0A]">Daftar Tugas</h1>
-          <p className="text-xs sm:text-sm text-[#6B6B6B] mt-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sage-700">
+            Manajemen Tugas
+          </p>
+          <h1 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+            Daftar Tugas
+          </h1>
+          <p className="text-xs sm:text-sm text-muted-text mt-1">
             Kelola seluruh penugasan kuliah dan pantau sisa waktu penyelesaian.
           </p>
         </div>
 
-        <Button onClick={handleOpenCreate}>
-          <Plus className="w-4 h-4 mr-1.5" />
-          Tambah Tugas
+        <Button onClick={handleOpenCreate} className="w-full sm:w-auto">
+          <Plus className="w-4 h-4" />
+          <span>Tambah Tugas</span>
         </Button>
       </div>
 
-      {/* Desktop Filter and Search Bar */}
+      {/* Desktop & Tablet Filter Bar */}
       <Card className="mb-6 p-4 hidden md:block">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* Search */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-3 text-[#9C9C9C]" />
+            <Search className="w-4 h-4 absolute left-3.5 top-3 text-muted-text" />
             <Input
               type="text"
               placeholder="Cari judul tugas..."
               value={search}
               onChange={(e) => handleSearchChange(e.target.value)}
-              className="pl-9 h-9 text-xs"
+              className="pl-10 pr-9 h-10 text-xs"
             />
             {search ? (
               <button
                 type="button"
                 onClick={() => handleSearchChange("")}
-                className="absolute right-3 top-2.5 text-[#9C9C9C] hover:text-[#0A0A0A]"
+                className="absolute right-3 top-3 text-muted-text hover:text-ink cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             ) : null}
           </div>
 
-          {/* Status */}
           <Select
             value={statusFilter}
             onChange={(e) => handleStatusChange(e.target.value)}
-            className="h-9 text-xs"
+            className="h-10 text-xs"
           >
             <option value="all">Semua Status</option>
             <option value="pending">Belum Selesai (Pending)</option>
             <option value="completed">Sudah Selesai</option>
           </Select>
 
-          {/* Course */}
           <Select
             value={courseFilter}
             onChange={(e) => handleCourseChange(e.target.value)}
-            className="h-9 text-xs"
+            className="h-10 text-xs"
           >
             <option value="all">Semua Mata Kuliah</option>
             {courses.map((c) => (
@@ -355,11 +346,10 @@ export default function TasksPage() {
             ))}
           </Select>
 
-          {/* Priority */}
           <Select
             value={priorityFilter}
             onChange={(e) => handlePriorityChange(e.target.value)}
-            className="h-9 text-xs"
+            className="h-10 text-xs"
           >
             <option value="all">Semua Prioritas</option>
             <option value="low">Rendah (Low)</option>
@@ -371,13 +361,13 @@ export default function TasksPage() {
 
       {/* Mobile Active Filter Bar & Counter */}
       <div className="md:hidden mb-4 flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-xs text-[#6B6B6B] font-medium">
-            Menampilkan <strong className="text-[#0A0A0A]">{filteredTasks.length}</strong> tugas
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-muted-text font-semibold">
+            Menampilkan <strong className="text-ink">{filteredTasks.length}</strong> tugas
           </span>
 
           {activeFilterCount > 0 ? (
-            <Badge variant="default" className="text-[10px] bg-indigo-50 text-[#6366F1] border-indigo-200">
+            <Badge variant="default" className="text-[10px]">
               {activeFilterCount} filter aktif
             </Badge>
           ) : null}
@@ -387,7 +377,7 @@ export default function TasksPage() {
           <button
             type="button"
             onClick={resetFilters}
-            className="text-[11px] font-medium text-red-600 hover:text-red-700 flex items-center gap-1"
+            className="text-[11px] font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             Reset
@@ -395,17 +385,17 @@ export default function TasksPage() {
         ) : null}
       </div>
 
-      {/* Mobile Floating Action Button for Filter & Search (above bottom navbar) */}
+      {/* Mobile Floating Action Button for Filter & Search */}
       <button
         type="button"
         onClick={() => setIsFilterModalOpen(true)}
-        className="md:hidden fixed bottom-16 right-4 z-30 flex items-center gap-2 bg-[#6366F1] text-white px-3.5 py-2.5 rounded-full shadow-lg shadow-indigo-500/25 hover:bg-[#4F46E5] active:scale-95 transition-all text-xs font-semibold"
+        className="md:hidden fixed bottom-20 right-4 z-30 flex items-center gap-2 bg-sage-600 text-white px-4 py-2.5 rounded-full shadow-soft hover:bg-sage-700 active:scale-95 transition-all text-xs font-bold cursor-pointer"
         aria-label="Cari dan Filter Tugas"
       >
         <SlidersHorizontal className="w-3.5 h-3.5" />
-        <span>Filter & Cari</span>
+        <span>Filter &amp; Cari</span>
         {activeFilterCount > 0 ? (
-          <span className="w-4 h-4 bg-white text-[#6366F1] rounded-full text-[10px] font-bold flex items-center justify-center">
+          <span className="w-4 h-4 bg-white text-sage-700 rounded-full text-[10px] font-extrabold flex items-center justify-center">
             {activeFilterCount}
           </span>
         ) : null}
@@ -420,21 +410,21 @@ export default function TasksPage() {
       >
         <div className="space-y-4 text-xs">
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1.5">Kata Kunci Judul</label>
+            <label className="block font-semibold text-ink mb-1.5">Kata Kunci Judul</label>
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-3 text-[#9C9C9C]" />
+              <Search className="w-4 h-4 absolute left-3.5 top-3.5 sm:top-3 text-muted-text" />
               <Input
                 type="text"
                 placeholder="Cari judul tugas..."
                 value={search}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="pl-9 pr-9 h-9 text-xs"
+                className="pl-10 pr-9"
               />
               {search ? (
                 <button
                   type="button"
                   onClick={() => handleSearchChange("")}
-                  className="absolute right-3 top-2.5 text-[#9C9C9C] hover:text-[#0A0A0A]"
+                  className="absolute right-3 top-3 text-muted-text hover:text-ink cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -443,11 +433,10 @@ export default function TasksPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1.5">Status Pengerjaan</label>
+            <label className="block font-semibold text-ink mb-1.5">Status Pengerjaan</label>
             <Select
               value={statusFilter}
               onChange={(e) => handleStatusChange(e.target.value)}
-              className="h-9 text-xs"
             >
               <option value="all">Semua Status</option>
               <option value="pending">Belum Selesai (Pending)</option>
@@ -456,11 +445,10 @@ export default function TasksPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1.5">Mata Kuliah</label>
+            <label className="block font-semibold text-ink mb-1.5">Mata Kuliah</label>
             <Select
               value={courseFilter}
               onChange={(e) => handleCourseChange(e.target.value)}
-              className="h-9 text-xs"
             >
               <option value="all">Semua Mata Kuliah</option>
               {courses.map((c) => (
@@ -472,11 +460,10 @@ export default function TasksPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1.5">Tingkat Prioritas</label>
+            <label className="block font-semibold text-ink mb-1.5">Tingkat Prioritas</label>
             <Select
               value={priorityFilter}
               onChange={(e) => handlePriorityChange(e.target.value)}
-              className="h-9 text-xs"
             >
               <option value="all">Semua Prioritas</option>
               <option value="low">Rendah (Low)</option>
@@ -492,17 +479,15 @@ export default function TasksPage() {
               size="sm"
               onClick={resetFilters}
               disabled={activeFilterCount === 0}
-              className="text-xs text-[#6B6B6B]"
             >
-              <RotateCcw className="w-3.5 h-3.5 mr-1" />
-              Reset Filter
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Filter</span>
             </Button>
 
             <Button
               type="button"
               size="sm"
               onClick={() => setIsFilterModalOpen(false)}
-              className="text-xs"
             >
               Terapkan ({filteredTasks.length} Hasil)
             </Button>
@@ -512,29 +497,32 @@ export default function TasksPage() {
 
       {/* Task List */}
       {filteredTasks.length === 0 ? (
-        <Card className="text-center py-16">
-          <div className="w-12 h-12 rounded-full bg-zinc-100 flex items-center justify-center mx-auto text-[#9C9C9C] mb-3">
-            <CheckCircle2 className="w-6 h-6 text-zinc-400" />
-          </div>
-          <h3 className="text-sm font-semibold text-[#0A0A0A]">Tidak Ada Tugas Ditemukan</h3>
-          <p className="text-xs text-[#6B6B6B] mt-1 max-w-sm mx-auto">
-            {search || statusFilter !== "all" || courseFilter !== "all" || priorityFilter !== "all"
-              ? "Coba ubah kata kunci pencarian atau filter yang Anda pilih."
-              : "Belum ada tugas kuliah yang dicatat. Buat tugas pertama Anda sekarang!"}
-          </p>
-          <div className="mt-4 flex items-center justify-center gap-2">
-            {activeFilterCount > 0 ? (
-              <Button size="sm" variant="outline" onClick={resetFilters}>
-                <RotateCcw className="w-3.5 h-3.5 mr-1" />
-                Reset Filter
+        <div className="relative overflow-hidden rounded-3xl border border-white bg-white shadow-card">
+          <div className="dot-pattern absolute inset-0 opacity-45" />
+          <div className="relative text-center px-6 py-16">
+            <div className="w-14 h-14 rounded-full bg-sage-100 ring-8 ring-sage-50 flex items-center justify-center mx-auto text-sage-700 mb-4">
+              <CheckCircle2 className="w-7 h-7" />
+            </div>
+            <h3 className="text-base font-extrabold text-ink">Tidak Ada Tugas Ditemukan</h3>
+            <p className="text-xs sm:text-sm text-muted-text mt-1.5 max-w-sm mx-auto">
+              {search || statusFilter !== "all" || courseFilter !== "all" || priorityFilter !== "all"
+                ? "Coba ubah kata kunci pencarian atau filter yang Anda pilih."
+                : "Belum ada tugas kuliah yang dicatat. Buat tugas pertama Anda sekarang!"}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              {activeFilterCount > 0 ? (
+                <Button size="sm" variant="outline" onClick={resetFilters}>
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Filter</span>
+                </Button>
+              ) : null}
+              <Button size="sm" onClick={handleOpenCreate}>
+                <Plus className="w-4 h-4" />
+                <span>Buat Tugas Baru</span>
               </Button>
-            ) : null}
-            <Button size="sm" onClick={handleOpenCreate}>
-              <Plus className="w-4 h-4 mr-1" />
-              Buat Tugas Baru
-            </Button>
+            </div>
           </div>
-        </Card>
+        </div>
       ) : (
         <div className="space-y-3">
           {paginatedTasks.map((task) => {
@@ -544,82 +532,87 @@ export default function TasksPage() {
             return (
               <div
                 key={task.id}
-                className={`p-3.5 sm:p-4 bg-white rounded-[12px] border transition-all ${
+                className={`p-4 sm:p-5 bg-white rounded-3xl border transition-all ${
                   isCompleted
-                    ? "border-zinc-200 bg-zinc-50/50 opacity-75"
+                    ? "border-sage-200/60 bg-sage-50/40 opacity-80"
                     : task.is_overdue
-                    ? "border-red-200 shadow-xs"
-                    : "border-[#E8E8EC] shadow-xs"
+                    ? "border-rose-200 shadow-card"
+                    : "border-sage-200/60 shadow-card hover:border-sage-300"
                 }`}
               >
-                <div className="flex items-start justify-between gap-2.5 sm:gap-3">
-                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
-                    {/* Checkbox button */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <button
+                      type="button"
                       onClick={() => handleToggleComplete(task.id)}
-                      className={`mt-0.5 w-5 h-5 rounded-[4px] border flex items-center justify-center transition-colors shrink-0 ${
+                      className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                         isCompleted
                           ? "bg-emerald-500 border-emerald-500 text-white"
-                          : "border-zinc-300 hover:border-[#6366F1] text-transparent hover:text-zinc-300"
+                          : "border-sage-300 hover:border-sage-600 hover:bg-sage-50 text-transparent hover:text-sage-600"
                       }`}
                       title={isCompleted ? "Tandai belum selesai" : "Tandai selesai"}
                     >
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     </button>
 
                     <div className="min-w-0 flex-1">
-                      {/* Title on its own clean line */}
                       <h3
-                        className={`font-semibold text-sm leading-snug break-words ${
-                          isCompleted ? "line-through text-[#6B6B6B]" : "text-[#0A0A0A]"
+                        className={`font-bold text-sm sm:text-base leading-snug break-words ${
+                          isCompleted ? "line-through text-muted-text" : "text-ink"
                         }`}
                       >
                         {task.title}
                       </h3>
 
-                      {/* Badges in a tidy horizontal tag row */}
                       <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
                         {task.course_name ? (
                           <span
-                            className="px-2 py-0.5 text-[10px] font-medium rounded-[4px] text-white shrink-0"
-                            style={{ backgroundColor: task.course_color || "#6366F1" }}
+                            className="px-2.5 py-0.5 text-[10px] font-bold rounded-full text-white shrink-0"
+                            style={{ backgroundColor: task.course_color || "#7C8B7D" }}
                           >
                             {task.course_name}
                           </span>
                         ) : null}
 
                         {task.priority === "high" ? (
-                          <Badge variant="error" className="text-[10px] py-0 px-1.5">Prioritas Tinggi</Badge>
+                          <Badge variant="error" className="text-[10px]">
+                            Prioritas Tinggi
+                          </Badge>
                         ) : task.priority === "low" ? (
-                          <Badge variant="outline" className="text-[10px] py-0 px-1.5">Rendah</Badge>
+                          <Badge variant="outline" className="text-[10px]">
+                            Rendah
+                          </Badge>
                         ) : null}
 
                         {task.is_overdue && !isCompleted ? (
-                          <Badge variant="error" className="text-[10px] py-0 px-1.5">Terlambat</Badge>
+                          <Badge variant="error" className="text-[10px]">
+                            Terlambat
+                          </Badge>
                         ) : null}
 
                         {isCompleted ? (
-                          <Badge variant="success" className="text-[10px] py-0 px-1.5">Selesai</Badge>
+                          <Badge variant="success" className="text-[10px]">
+                            Selesai
+                          </Badge>
                         ) : null}
                       </div>
 
                       {task.description ? (
-                        <p className="text-xs text-[#6B6B6B] mt-1.5 line-clamp-2 break-words">
+                        <p className="text-xs text-muted-text mt-2 line-clamp-2 break-words">
                           {task.description}
                         </p>
                       ) : null}
 
-                      {/* Date & Deadline info with wrap protection */}
-                      <div className="flex items-center gap-x-3 gap-y-1 mt-2 text-xs text-[#6B6B6B] flex-wrap">
-                        <span className="flex items-center gap-1 whitespace-nowrap">
-                          <Calendar className="w-3.5 h-3.5 text-[#9C9C9C]" />
+                      <div className="flex items-center gap-x-4 gap-y-1 mt-2.5 text-xs text-muted-text flex-wrap">
+                        <span className="flex items-center gap-1.5 whitespace-nowrap">
+                          <Calendar className="w-3.5 h-3.5 text-sage-500" />
                           {formatDateWIB(task.deadline_at)}
                         </span>
 
                         {!isCompleted ? (
                           <span
-                            className={`flex items-center gap-1 font-medium whitespace-nowrap ${
-                              remaining.isPast ? "text-red-600" : "text-amber-600"
+                            className={`flex items-center gap-1 font-bold whitespace-nowrap ${
+                              remaining.isPast ? "text-rose-600" : "text-amber-600"
                             }`}
                           >
                             <Clock className="w-3.5 h-3.5" />
@@ -628,7 +621,7 @@ export default function TasksPage() {
                         ) : null}
 
                         {task.reminder_enabled ? (
-                          <span className="text-[11px] text-[#9C9C9C] whitespace-nowrap">
+                          <span className="text-[11px] font-medium text-sage-700 whitespace-nowrap">
                             🔔 WA H-{Math.round(task.reminder_offset_minutes / 1440)}
                           </span>
                         ) : null}
@@ -636,19 +629,22 @@ export default function TasksPage() {
                     </div>
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 ml-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
+                      type="button"
                       onClick={() => handleOpenEdit(task)}
-                      className="p-1.5 rounded-[6px] text-[#6B6B6B] hover:text-[#0A0A0A] hover:bg-zinc-100 transition-colors"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-text hover:text-ink hover:bg-sage-100 transition-colors cursor-pointer"
                       title="Edit Tugas"
+                      aria-label="Edit Tugas"
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => setDeletingTask(task)}
-                      className="p-1.5 rounded-[6px] text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
                       title="Hapus Tugas"
+                      aria-label="Hapus Tugas"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -660,7 +656,6 @@ export default function TasksPage() {
         </div>
       )}
 
-      {/* Pagination Controls */}
       <Pagination
         currentPage={currentPage}
         totalPages={totalPages}
@@ -680,8 +675,8 @@ export default function TasksPage() {
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">
-              Judul Tugas <span className="text-red-500">*</span>
+            <label className="block font-semibold text-ink mb-1.5">
+              Judul Tugas <span className="text-rose-500">*</span>
             </label>
             <Input
               placeholder="Contoh: Makalah Sistem Informasi Akuntansi"
@@ -692,7 +687,7 @@ export default function TasksPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">Mata Kuliah</label>
+            <label className="block font-semibold text-ink mb-1.5">Mata Kuliah</label>
             <Select
               value={formData.course_id}
               onChange={(e) => setFormData({ ...formData, course_id: e.target.value })}
@@ -707,8 +702,8 @@ export default function TasksPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">
-              Tenggat Waktu (Deadline) <span className="text-red-500">*</span>
+            <label className="block font-semibold text-ink mb-1.5">
+              Tenggat Waktu (Deadline) <span className="text-rose-500">*</span>
             </label>
             <Input
               type="datetime-local"
@@ -718,9 +713,9 @@ export default function TasksPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Prioritas</label>
+              <label className="block font-semibold text-ink mb-1.5">Prioritas</label>
               <Select
                 value={formData.priority}
                 onChange={(e) =>
@@ -734,7 +729,7 @@ export default function TasksPage() {
             </div>
 
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Jarak Pengingat</label>
+              <label className="block font-semibold text-ink mb-1.5">Jarak Pengingat</label>
               <Select
                 value={formData.reminder_offset_minutes}
                 onChange={(e) =>
@@ -750,7 +745,7 @@ export default function TasksPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">Deskripsi Tambahan</label>
+            <label className="block font-semibold text-ink mb-1.5">Deskripsi Tambahan</label>
             <Textarea
               placeholder="Catatan pengerjaan, format berkas, atau tautan pengumpulan..."
               value={formData.description}
@@ -759,7 +754,7 @@ export default function TasksPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex items-center gap-2.5 pt-1">
             <input
               type="checkbox"
               id="reminder_enabled"
@@ -767,9 +762,9 @@ export default function TasksPage() {
               onChange={(e) =>
                 setFormData({ ...formData, reminder_enabled: e.target.checked })
               }
-              className="w-4 h-4 rounded text-[#6366F1] focus:ring-[#6366F1]"
+              className="w-4 h-4 rounded accent-sage-600 cursor-pointer"
             />
-            <label htmlFor="reminder_enabled" className="text-xs text-[#0A0A0A] cursor-pointer">
+            <label htmlFor="reminder_enabled" className="text-xs font-medium text-ink cursor-pointer">
               Kirim pengingat otomatis ke WhatsApp
             </label>
           </div>
@@ -800,8 +795,8 @@ export default function TasksPage() {
       >
         <form onSubmit={handleEditSubmit} className="space-y-4 text-xs">
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">
-              Judul Tugas <span className="text-red-500">*</span>
+            <label className="block font-semibold text-ink mb-1.5">
+              Judul Tugas <span className="text-rose-500">*</span>
             </label>
             <Input
               value={formData.title}
@@ -811,7 +806,7 @@ export default function TasksPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">Mata Kuliah</label>
+            <label className="block font-semibold text-ink mb-1.5">Mata Kuliah</label>
             <Select
               value={formData.course_id}
               onChange={(e) => setFormData({ ...formData, course_id: e.target.value })}
@@ -826,8 +821,8 @@ export default function TasksPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">
-              Tenggat Waktu (Deadline) <span className="text-red-500">*</span>
+            <label className="block font-semibold text-ink mb-1.5">
+              Tenggat Waktu (Deadline) <span className="text-rose-500">*</span>
             </label>
             <Input
               type="datetime-local"
@@ -837,9 +832,9 @@ export default function TasksPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Prioritas</label>
+              <label className="block font-semibold text-ink mb-1.5">Prioritas</label>
               <Select
                 value={formData.priority}
                 onChange={(e) =>
@@ -853,7 +848,7 @@ export default function TasksPage() {
             </div>
 
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Jarak Pengingat</label>
+              <label className="block font-semibold text-ink mb-1.5">Jarak Pengingat</label>
               <Select
                 value={formData.reminder_offset_minutes}
                 onChange={(e) =>
@@ -869,7 +864,7 @@ export default function TasksPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">Deskripsi Tambahan</label>
+            <label className="block font-semibold text-ink mb-1.5">Deskripsi Tambahan</label>
             <Textarea
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -877,7 +872,7 @@ export default function TasksPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex items-center gap-2.5 pt-1">
             <input
               type="checkbox"
               id="edit_reminder_enabled"
@@ -885,9 +880,9 @@ export default function TasksPage() {
               onChange={(e) =>
                 setFormData({ ...formData, reminder_enabled: e.target.checked })
               }
-              className="w-4 h-4 rounded text-[#6366F1]"
+              className="w-4 h-4 rounded accent-sage-600 cursor-pointer"
             />
-            <label htmlFor="edit_reminder_enabled" className="text-xs text-[#0A0A0A] cursor-pointer">
+            <label htmlFor="edit_reminder_enabled" className="text-xs font-medium text-ink cursor-pointer">
               Aktifkan pengingat WhatsApp
             </label>
           </div>
@@ -914,7 +909,7 @@ export default function TasksPage() {
         title="Hapus Tugas?"
         description={
           <>
-            Tugas <strong className="text-[#0A0A0A]">{deletingTask?.title}</strong> dan seluruh jadwal pengingat WhatsApp terkait akan dibatalkan secara permanen.
+            Tugas <strong className="text-ink">{deletingTask?.title}</strong> dan seluruh jadwal pengingat WhatsApp terkait akan dibatalkan secara permanen.
           </>
         }
         confirmText="Ya, Hapus"

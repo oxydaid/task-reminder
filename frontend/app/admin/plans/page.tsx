@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Layers, Plus, Edit2, Trash2, CheckCircle2, XCircle, Info } from "lucide-react";
+import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Info } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Plan } from "@/types";
@@ -19,12 +19,10 @@ export default function AdminPlansPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Dialogs
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
   const [deletingPlan, setDeletingPlan] = useState<Plan | null>(null);
 
-  // Form
   const [formData, setFormData] = useState({
     name: "",
     slug: "",
@@ -145,171 +143,166 @@ export default function AdminPlansPage() {
 
   if (loading) {
     return (
-      <div className="py-12 flex justify-center text-sm text-[#9C9C9C]">
+      <div className="py-12 flex justify-center text-sm text-muted-text">
         Memuat data paket...
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 pb-28 md:pb-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0A0A0A]">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
+            Administrator
+          </p>
+          <h1 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
             Manage Plans
           </h1>
-          <p className="text-xs sm:text-sm text-[#6B6B6B] mt-1">
+          <p className="text-xs sm:text-sm text-muted-text mt-1">
             Konfigurasi metadata paket, penetapan harga Rupiah, dan batas kuota tampilan.
           </p>
         </div>
 
-        <Button onClick={handleOpenCreate}>
-          <Plus className="w-4 h-4 mr-1.5" />
-          Tambah Paket
+        <Button onClick={handleOpenCreate} className="w-full sm:w-auto">
+          <Plus className="w-4 h-4" />
+          <span>Tambah Paket</span>
         </Button>
       </div>
 
-      <div className="p-4 rounded-[12px] bg-white border border-[#E8E8EC] flex items-start gap-3">
-        <Info className="w-5 h-5 text-[#6366F1] shrink-0 mt-0.5" />
-        <div className="text-xs text-[#6B6B6B] leading-relaxed">
-          <strong className="text-[#0A0A0A]">Catatan Arsitektur:</strong> Perubahan data paket di sini akan langsung ditampilkan pada halaman publik <code>/pricing</code> dan landing page. Sesuai PRD, batasan kuota belum di-enforce secara ketat ke akun user sampai sistem langganan resmi diaktifkan.
+      <div className="p-4 rounded-2xl bg-white border border-sage-200/70 shadow-card flex items-start gap-3">
+        <Info className="w-5 h-5 text-sage-600 shrink-0 mt-0.5" />
+        <div className="text-xs text-muted-text leading-relaxed">
+          <strong className="text-ink">Catatan Arsitektur:</strong> Perubahan data paket di sini akan langsung ditampilkan pada halaman publik <code>/pricing</code> dan landing page.
         </div>
       </div>
 
-      {/* Mobile View: Plans Card List */}
-      <div className="block md:hidden space-y-3">
+      {/* Mobile & Tablet View: Plans Card List */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:hidden gap-4">
         {plans.map((p) => (
-          <Card key={p.id} className="p-4 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <h3 className="font-bold text-base text-[#0A0A0A]">{p.name}</h3>
-                  <span className="font-mono text-[10px] text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded-[4px]">
-                    {p.slug}
-                  </span>
+          <Card key={p.id} className="p-5 flex flex-col justify-between space-y-4">
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-extrabold text-base text-ink">{p.name}</h3>
+                    <span className="font-mono text-[10px] text-sage-700 bg-sage-100 px-2 py-0.5 rounded-full font-bold">
+                      {p.slug}
+                    </span>
+                  </div>
+                  <div className="text-lg font-extrabold text-sage-700 mt-1">
+                    {formatRupiah(p.price)}
+                    {p.price > 0 ? (
+                      <span className="text-xs text-muted-text font-medium"> / bulan</span>
+                    ) : null}
+                  </div>
                 </div>
-                <div className="text-base font-extrabold text-[#6366F1] mt-1">
-                  {formatRupiah(p.price)}
-                  {p.price > 0 ? <span className="text-xs text-[#9C9C9C] font-normal"> / bulan</span> : null}
-                </div>
+
+                {p.is_active ? (
+                  <Badge variant="success" className="text-[10px]">
+                    Aktif
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-[10px]">
+                    Nonaktif
+                  </Badge>
+                )}
               </div>
 
-              {p.is_active ? (
-                <Badge variant="success" className="text-[10px] py-0 px-1.5">Aktif</Badge>
-              ) : (
-                <Badge variant="outline" className="text-[10px] py-0 px-1.5 text-zinc-400">Nonaktif</Badge>
-              )}
-            </div>
+              {p.description ? (
+                <p className="text-xs text-muted-text leading-relaxed">{p.description}</p>
+              ) : null}
 
-            {p.description ? (
-              <p className="text-xs text-[#6B6B6B] leading-relaxed">
-                {p.description}
-              </p>
-            ) : null}
+              <div className="pt-2 border-t border-sage-100 flex items-center justify-between text-xs text-muted-text flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-[10px]">
+                    {p.course_limit} Kuliah
+                  </Badge>
+                  <Badge variant="outline" className="text-[10px]">
+                    {p.task_limit} Tugas
+                  </Badge>
+                </div>
 
-            <div className="pt-2 border-t border-[#E8E8EC] flex items-center justify-between text-xs text-[#6B6B6B] flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-[10px]">
-                  {p.course_limit} Kuliah
-                </Badge>
-                <Badge variant="outline" className="text-[10px]">
-                  {p.task_limit} Tugas
-                </Badge>
+                <span className="text-[11px] text-muted-text">{formatDateWIB(p.updated_at)}</span>
               </div>
-
-              <span className="text-[11px] text-[#9C9C9C]">{formatDateWIB(p.updated_at)}</span>
             </div>
 
-            <div className="pt-2 border-t border-[#E8E8EC] flex items-center justify-end gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleOpenEdit(p)}
-                className="h-8 text-xs px-2.5"
-              >
-                <Edit2 className="w-3.5 h-3.5 mr-1" />
-                Edit
+            <div className="pt-3 border-t border-sage-100 flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => handleOpenEdit(p)}>
+                <Edit2 className="w-3.5 h-3.5" />
+                <span>Edit</span>
               </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => setDeletingPlan(p)}
-                className="h-8 text-xs px-2.5"
-              >
-                <Trash2 className="w-3.5 h-3.5 mr-1" />
-                Hapus
+              <Button variant="destructive" size="sm" onClick={() => setDeletingPlan(p)}>
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Hapus</span>
               </Button>
             </div>
           </Card>
         ))}
       </div>
 
-      {/* Desktop View: Full Data Table with whitespace-nowrap */}
-      <Card className="p-0 overflow-hidden hidden md:block">
+      {/* Desktop View: Full Data Table */}
+      <Card noPadding className="overflow-hidden hidden lg:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-zinc-50 border-b border-[#E8E8EC] text-[#6B6B6B] font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap">
+            <thead className="bg-sage-50/90 border-b border-sage-200/70 text-sage-700 font-bold uppercase text-[11px] tracking-[0.08em] whitespace-nowrap">
               <tr>
-                <th className="py-3 px-4">Nama Paket</th>
-                <th className="py-3 px-4">Slug</th>
-                <th className="py-3 px-4">Harga Bulanan</th>
-                <th className="py-3 px-4">Batas Mata Kuliah</th>
-                <th className="py-3 px-4">Batas Tugas</th>
-                <th className="py-3 px-4">Status Tampil</th>
-                <th className="py-3 px-4">Diperbarui</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                <th className="py-3.5 px-5">Nama Paket</th>
+                <th className="py-3.5 px-4">Slug</th>
+                <th className="py-3.5 px-4">Harga Bulanan</th>
+                <th className="py-3.5 px-4">Batas Mata Kuliah</th>
+                <th className="py-3.5 px-4">Batas Tugas</th>
+                <th className="py-3.5 px-4">Status Tampil</th>
+                <th className="py-3.5 px-4">Diperbarui</th>
+                <th className="py-3.5 px-5 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E8E8EC] whitespace-nowrap">
+            <tbody className="divide-y divide-sage-100 whitespace-nowrap">
               {plans.map((p) => (
-                <tr key={p.id} className="hover:bg-zinc-50/60 transition-colors">
-                  <td className="py-3 px-4 font-bold text-[#0A0A0A]">
+                <tr key={p.id} className="hover:bg-sage-50/50 transition-colors">
+                  <td className="py-3.5 px-5 font-bold text-ink">
                     {p.name}
-                    <span className="block text-[11px] font-normal text-[#6B6B6B]">
+                    <span className="block text-[11px] font-normal text-muted-text">
                       {p.description}
                     </span>
                   </td>
-                  <td className="py-3 px-4 font-mono text-zinc-600">
-                    {p.slug}
-                  </td>
-                  <td className="py-3 px-4 font-semibold text-[#0A0A0A]">
+                  <td className="py-3.5 px-4 font-mono text-sage-700">{p.slug}</td>
+                  <td className="py-3.5 px-4 font-bold text-ink">
                     {formatRupiah(p.price)}
-                    {p.price > 0 ? <span className="text-[10px] text-[#9C9C9C] font-normal"> / bln</span> : null}
+                    {p.price > 0 ? (
+                      <span className="text-[10px] text-muted-text font-normal"> / bln</span>
+                    ) : null}
                   </td>
-                  <td className="py-3 px-4 font-medium text-[#0A0A0A]">
-                    {p.course_limit} Mata Kuliah
-                  </td>
-                  <td className="py-3 px-4 font-medium text-[#0A0A0A]">
-                    {p.task_limit} Tugas
-                  </td>
-                  <td className="py-3 px-4">
+                  <td className="py-3.5 px-4 font-medium text-ink">{p.course_limit} Mata Kuliah</td>
+                  <td className="py-3.5 px-4 font-medium text-ink">{p.task_limit} Tugas</td>
+                  <td className="py-3.5 px-4">
                     {p.is_active ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-600 font-medium text-[11px]">
+                      <span className="inline-flex items-center gap-1 text-emerald-600 font-bold text-[11px]">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Aktif
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-zinc-400 font-medium text-[11px]">
+                      <span className="inline-flex items-center gap-1 text-muted-text font-semibold text-[11px]">
                         <XCircle className="w-3.5 h-3.5" />
                         Nonaktif
                       </span>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-[#6B6B6B]">
-                    {formatDateWIB(p.updated_at)}
-                  </td>
-                  <td className="py-3 px-4 text-right">
+                  <td className="py-3.5 px-4 text-muted-text">{formatDateWIB(p.updated_at)}</td>
+                  <td className="py-3.5 px-5 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <button
+                        type="button"
                         onClick={() => handleOpenEdit(p)}
-                        className="p-1 rounded-[4px] text-[#6B6B6B] hover:text-[#0A0A0A] hover:bg-zinc-100"
+                        className="p-1.5 rounded-xl text-muted-text hover:text-ink hover:bg-sage-100 cursor-pointer"
                         title="Edit Paket"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => setDeletingPlan(p)}
-                        className="p-1 rounded-[4px] text-red-500 hover:text-red-700 hover:bg-red-50"
+                        className="p-1.5 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
                         title="Hapus Paket"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -331,10 +324,10 @@ export default function AdminPlansPage() {
         description="Konfigurasikan informasi paket penawaran"
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">
-                Nama Paket <span className="text-red-500">*</span>
+              <label className="block font-semibold text-ink mb-1">
+                Nama Paket <span className="text-rose-500">*</span>
               </label>
               <Input
                 placeholder="Contoh: Premium Mahasiswa"
@@ -344,7 +337,7 @@ export default function AdminPlansPage() {
               />
             </div>
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Slug</label>
+              <label className="block font-semibold text-ink mb-1">Slug</label>
               <Input
                 placeholder="Contoh: premium-mahasiswa"
                 value={formData.slug}
@@ -354,7 +347,7 @@ export default function AdminPlansPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">Deskripsi Singkat</label>
+            <label className="block font-semibold text-ink mb-1">Deskripsi Singkat</label>
             <Textarea
               placeholder="Jelaskan target pengguna paket ini..."
               value={formData.description}
@@ -363,9 +356,9 @@ export default function AdminPlansPage() {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Harga (Rupiah)</label>
+              <label className="block font-semibold text-ink mb-1">Harga (Rupiah)</label>
               <Input
                 type="number"
                 min={0}
@@ -376,7 +369,7 @@ export default function AdminPlansPage() {
               />
             </div>
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Batas Kuliah</label>
+              <label className="block font-semibold text-ink mb-1">Batas Kuliah</label>
               <Input
                 type="number"
                 min={1}
@@ -386,7 +379,7 @@ export default function AdminPlansPage() {
               />
             </div>
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Batas Tugas</label>
+              <label className="block font-semibold text-ink mb-1">Batas Tugas</label>
               <Input
                 type="number"
                 min={1}
@@ -398,7 +391,7 @@ export default function AdminPlansPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">Status Tampil</label>
+            <label className="block font-semibold text-ink mb-1">Status Tampil</label>
             <Select
               value={formData.is_active ? "active" : "inactive"}
               onChange={(e) =>
@@ -431,9 +424,9 @@ export default function AdminPlansPage() {
         description="Perbarui informasi paket layanan"
       >
         <form onSubmit={handleEditSubmit} className="space-y-4 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Nama Paket</label>
+              <label className="block font-semibold text-ink mb-1">Nama Paket</label>
               <Input
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -441,7 +434,7 @@ export default function AdminPlansPage() {
               />
             </div>
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Slug</label>
+              <label className="block font-semibold text-ink mb-1">Slug</label>
               <Input
                 value={formData.slug}
                 onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
@@ -451,7 +444,7 @@ export default function AdminPlansPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">Deskripsi Singkat</label>
+            <label className="block font-semibold text-ink mb-1">Deskripsi Singkat</label>
             <Textarea
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -459,9 +452,9 @@ export default function AdminPlansPage() {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Harga (Rupiah)</label>
+              <label className="block font-semibold text-ink mb-1">Harga (Rupiah)</label>
               <Input
                 type="number"
                 min={0}
@@ -472,7 +465,7 @@ export default function AdminPlansPage() {
               />
             </div>
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Batas Kuliah</label>
+              <label className="block font-semibold text-ink mb-1">Batas Kuliah</label>
               <Input
                 type="number"
                 min={1}
@@ -482,7 +475,7 @@ export default function AdminPlansPage() {
               />
             </div>
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Batas Tugas</label>
+              <label className="block font-semibold text-ink mb-1">Batas Tugas</label>
               <Input
                 type="number"
                 min={1}
@@ -494,7 +487,7 @@ export default function AdminPlansPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">Status Tampil</label>
+            <label className="block font-semibold text-ink mb-1">Status Tampil</label>
             <Select
               value={formData.is_active ? "active" : "inactive"}
               onChange={(e) =>
@@ -525,7 +518,7 @@ export default function AdminPlansPage() {
         description={
           <>
             Apakah Anda yakin ingin menghapus paket{" "}
-            <strong className="text-[#0A0A0A]">{deletingPlan?.name}</strong>? Tindakan ini tidak dapat dibatalkan jika paket belum memiliki relasi transaksi.
+            <strong className="text-ink">{deletingPlan?.name}</strong>? Tindakan ini tidak dapat dibatalkan jika paket belum memiliki relasi transaksi.
           </>
         }
         confirmText="Ya, Hapus"

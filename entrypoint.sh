@@ -8,31 +8,28 @@ set -e
 # Restrict file creation permissions (owner read/write, group read, other none)
 umask 027
 
-echo "=== Task Reminder Starting (Next.js + Go + whatsmeow) ==="
+echo "=== Task Reminder Starting (Next.js + Go) ==="
 
 # Set default values
 PORT="${PORT:-3000}"
 BACKEND_PORT="${BACKEND_PORT:-8080}"
 DATABASE_PATH="${DATABASE_PATH:-/app/data/task-reminder.sqlite}"
-WHATSAPP_STORE_PATH="${WHATSAPP_STORE_PATH:-/app/data/whatsapp.sqlite}"
 APP_TIMEZONE="${APP_TIMEZONE:-Asia/Jakarta}"
 
 # Ensure data directory exists
-mkdir -p /app/data "$(dirname "$DATABASE_PATH")" "$(dirname "$WHATSAPP_STORE_PATH")"
+mkdir -p /app/data "$(dirname "$DATABASE_PATH")"
 
 export PORT="$PORT"
 export BACKEND_PORT="$BACKEND_PORT"
 export BACKEND_URL="http://127.0.0.1:$BACKEND_PORT"
 export DATABASE_PATH="$DATABASE_PATH"
-export WHATSAPP_STORE_PATH="$WHATSAPP_STORE_PATH"
-export CORS_ORIGIN="${CORS_ORIGIN:-*}"
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=512 --no-deprecation}"
 
 echo "Configuration:"
 echo "- Frontend Port: $PORT"
 echo "- Backend Port:  $BACKEND_PORT"
 echo "- Database Path: $DATABASE_PATH"
-echo "- WhatsApp Store Path: $WHATSAPP_STORE_PATH"
+echo "- WhatsApp Gateway: ${GOWA_URL:-(belum diisi)}"
 echo "- Timezone:      $APP_TIMEZONE"
 echo "- Node Options:  $NODE_OPTIONS"
 
@@ -46,8 +43,8 @@ cleanup() {
         kill -TERM "$BACKEND_PID" 2>/dev/null || true
     fi
     wait
-    echo "Services stopped cleanly."
-    exit 0
+    echo "Services stopped."
+    exit "${1:-0}"
 }
 
 trap cleanup TERM INT
@@ -73,6 +70,10 @@ FRONTEND_PID=$!
 
 echo "Task Reminder is running."
 
-# Wait for any process to exit
-wait -n "$BACKEND_PID" "$FRONTEND_PID"
-cleanup
+# Polled instead of "wait -n", which left the container up after Next.js had died.
+while kill -0 "$BACKEND_PID" 2>/dev/null && kill -0 "$FRONTEND_PID" 2>/dev/null; do
+    sleep 5 &
+    wait $!
+done
+echo "ERROR: a service stopped unexpectedly, restarting the container." >&2
+cleanup 1

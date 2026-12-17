@@ -53,10 +53,12 @@ func InitDB(dbPath string) (*DB, error) {
 
 	wrapped := &DB{db}
 	if err := wrapped.Migrate(); err != nil {
+		db.Close()
 		return nil, fmt.Errorf("failed to run migrations: %w", err)
 	}
 
 	if err := wrapped.SeedDefaults(); err != nil {
+		db.Close()
 		return nil, fmt.Errorf("failed to seed default data: %w", err)
 	}
 
@@ -282,6 +284,11 @@ func (db *DB) Migrate() error {
 		);`,
 		`CREATE INDEX IF NOT EXISTS idx_tx_logs_tx ON transaction_logs(transaction_id);`,
 
+		`CREATE TABLE IF NOT EXISTS app_settings (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL
+		);`,
+
 		`CREATE TABLE IF NOT EXISTS admin_notification_settings (
 			admin_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
 			receive_transaction_notification INTEGER NOT NULL DEFAULT 1,
@@ -335,6 +342,7 @@ func (db *DB) Migrate() error {
 	}
 
 	// Dynamic column migrations for existing databases
+	db.addColumnIfNotExists("verification_tokens", "attempts", "INTEGER NOT NULL DEFAULT 0")
 	db.addColumnIfNotExists("users", "is_verified", "INTEGER NOT NULL DEFAULT 1")
 	db.addColumnIfNotExists("users", "verified_at", "TEXT DEFAULT NULL")
 	db.addColumnIfNotExists("plans", "notification_limit", "INTEGER NOT NULL DEFAULT 3")
@@ -452,13 +460,14 @@ func (db *DB) SeedDefaults() error {
 		adminPhone = "6281234567890"
 	}
 	adminPassword := os.Getenv("ADMIN_PASSWORD")
-	if adminPassword == "" {
-		adminPassword = "adminpassword123"
-	}
 
 	var adminExists int
 	err = db.QueryRow("SELECT COUNT(*) FROM users WHERE role = 'admin'").Scan(&adminExists)
 	if err == nil && adminExists == 0 {
+		// "adminpassword123" is the old default that was published in this repo.
+		if len(adminPassword) < 8 || adminPassword == "adminpassword123" {
+			return fmt.Errorf("ADMIN_PASSWORD wajib diisi (minimal 8 karakter) untuk membuat admin pertama")
+		}
 		hash, err := bcrypt.GenerateFromPassword([]byte(adminPassword), bcrypt.DefaultCost)
 		if err == nil {
 			adminID := uuid.New().String()

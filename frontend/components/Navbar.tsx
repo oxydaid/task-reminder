@@ -1,145 +1,191 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CheckCircle2, ShieldAlert, LogOut, LayoutDashboard, CheckSquare, BookOpen, Settings } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 
 export function Navbar() {
   const pathname = usePathname();
-  const { user, isAdmin, logout } = useAuth();
+  const { user, logout } = useAuth();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const isAuthPage = pathname === "/login" || pathname === "/register";
-  if (isAuthPage) return null;
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
-  const isAppRoute = pathname.startsWith("/dashboard") || pathname.startsWith("/admin");
+  const isLanding = pathname === "/";
 
   return (
-    <header className="sticky top-0 z-40 w-full h-14 bg-white/85 backdrop-blur-md border-b border-[#E8E8EC]">
-      <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between">
-        {/* Brand */}
-        <Link href={user ? "/dashboard" : "/"} className="flex items-center gap-2 font-bold text-base tracking-tight text-[#0A0A0A]">
-          <div className="w-8 h-8 rounded-[8px] bg-[#6366F1] flex items-center justify-center text-white shadow-xs">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <span>Task Reminder</span>
-        </Link>
+    <header className="sticky top-0 z-50 border-b border-sage-200/70 bg-cloud/90 backdrop-blur-xl">
+      <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 py-3.5">
+        <BrandLogo href={user ? "/dashboard" : "/"} size="md" />
 
-        {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
-          {user && isAppRoute ? (
-            <>
-              <Link
-                href="/dashboard"
-                className={`transition-colors ${pathname === "/dashboard" ? "text-[#6366F1] font-semibold" : "text-[#6B6B6B] hover:text-[#0A0A0A]"}`}
-              >
-                Dashboard
-              </Link>
-              <Link
-                href="/dashboard/tasks"
-                className={`transition-colors ${pathname.startsWith("/dashboard/tasks") ? "text-[#6366F1] font-semibold" : "text-[#6B6B6B] hover:text-[#0A0A0A]"}`}
-              >
-                Tugas
-              </Link>
-              <Link
-                href="/dashboard/courses"
-                className={`transition-colors ${pathname.startsWith("/dashboard/courses") ? "text-[#6366F1] font-semibold" : "text-[#6B6B6B] hover:text-[#0A0A0A]"}`}
-              >
-                Mata Kuliah
-              </Link>
-              <Link
-                href="/dashboard/subscription"
-                className={`transition-colors ${pathname.startsWith("/dashboard/subscription") ? "text-[#6366F1] font-semibold" : "text-[#6B6B6B] hover:text-[#0A0A0A]"}`}
-              >
-                Langganan
-              </Link>
-              <Link
-                href="/dashboard/transactions"
-                className={`transition-colors ${pathname.startsWith("/dashboard/transactions") ? "text-[#6366F1] font-semibold" : "text-[#6B6B6B] hover:text-[#0A0A0A]"}`}
-              >
-                Transaksi
-              </Link>
-              <Link
-                href="/dashboard/settings"
-                className={`transition-colors ${pathname.startsWith("/dashboard/settings") ? "text-[#6366F1] font-semibold" : "text-[#6B6B6B] hover:text-[#0A0A0A]"}`}
-              >
-                Pengaturan
-              </Link>
-              {isAdmin ? (
-                <Link
-                  href="/admin"
-                  className={`flex items-center gap-1.5 transition-colors ${pathname.startsWith("/admin") ? "text-[#6366F1] font-semibold" : "text-amber-600 hover:text-amber-700"}`}
-                >
-                  <ShieldAlert className="w-4 h-4" />
-                  Admin
-                </Link>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <Link href="/" className={`transition-colors ${pathname === "/" ? "text-[#6366F1]" : "text-[#6B6B6B] hover:text-[#0A0A0A]"}`}>
-                Beranda
-              </Link>
-              <Link href="/pricing" className={`transition-colors ${pathname === "/pricing" ? "text-[#6366F1]" : "text-[#6B6B6B] hover:text-[#0A0A0A]"}`}>
-                Pricing
-              </Link>
-            </>
-          )}
-        </nav>
+        {/* Desktop & Tablet Nav Links */}
+        <div className="hidden items-center gap-7 text-sm font-semibold text-muted-text md:flex">
+          <Link
+            href={isLanding ? "#beranda" : "/"}
+            className={`transition hover:text-sage-700 ${
+              pathname === "/" ? "text-sage-700" : ""
+            }`}
+          >
+            Beranda
+          </Link>
+          <Link
+            href={isLanding ? "#fitur" : "/#fitur"}
+            className="transition hover:text-sage-700"
+          >
+            Fitur
+          </Link>
+          <Link
+            href={isLanding ? "#cara-kerja" : "/#cara-kerja"}
+            className="transition hover:text-sage-700"
+          >
+            Cara Kerja
+          </Link>
+          <Link
+            href="/pricing"
+            className={`transition hover:text-sage-700 ${
+              pathname === "/pricing" ? "text-sage-700" : ""
+            }`}
+          >
+            Harga
+          </Link>
+        </div>
 
-        {/* Right Actions */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        {/* Desktop & Tablet Right Actions */}
+        <div className="hidden items-center gap-3 md:flex">
           {user ? (
-            <div className="flex items-center gap-2 sm:gap-3">
-              {/* Tombol Dashboard hanya tampil di landing/public page (!isAppRoute) baik di mobile maupun desktop */}
-              {!isAppRoute ? (
-                <Link href="/dashboard">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="h-8 text-xs font-semibold px-2.5 sm:px-3 flex items-center gap-1.5"
-                  >
-                    <LayoutDashboard className="w-3.5 h-3.5" />
-                    <span>Dashboard</span>
-                  </Button>
-                </Link>
-              ) : null}
-
-              {/* Keterangan Akun hanya ditampilkan di dalam rute aplikasi (/dashboard atau /admin), BUKAN di landing page */}
-              {isAppRoute ? (
-                <div className="hidden sm:flex flex-col items-end text-xs">
-                  <span className="font-medium text-[#0A0A0A]">{user.name}</span>
-                  <span className="text-[#9C9C9C]">{user.whatsapp_number}</span>
-                </div>
-              ) : null}
+            <>
+              <Link href="/dashboard">
+                <Button size="sm" className="gap-1.5">
+                  <LayoutDashboard className="w-3.5 h-3.5" />
+                  <span>Dashboard</span>
+                </Button>
+              </Link>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => logout()}
-                title="Logout"
-                className="text-[#6B6B6B] hover:text-[#0A0A0A] h-8 px-2 sm:px-3"
+                title="Keluar"
               >
                 <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline ml-1.5">Keluar</span>
+                <span>Keluar</span>
               </Button>
-            </div>
+            </>
           ) : (
-            <div className="flex items-center gap-2">
-              <Link href="/login">
-                <Button variant="ghost" size="sm">
-                  Masuk
-                </Button>
+            <>
+              <Link
+                href="/login"
+                className="rounded-xl px-4 py-2.5 text-sm font-bold text-sage-700 transition hover:bg-sage-100"
+              >
+                Masuk
               </Link>
-              <Link href="/register">
-                <Button size="sm">
-                  Mulai Gratis
-                </Button>
+              <Link
+                href="/register"
+                className="rounded-xl bg-sage-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-sage-700"
+              >
+                Mulai Gratis <span className="ml-1">↗</span>
               </Link>
-            </div>
+            </>
           )}
         </div>
-      </div>
+
+        {/* Mobile Right Actions + Hamburger */}
+        <div className="flex items-center gap-2 md:hidden">
+          {user ? (
+            <Link
+              href="/dashboard"
+              className="rounded-xl bg-sage-600 px-3.5 py-2 text-xs font-bold text-white shadow-card"
+            >
+              Dashboard
+            </Link>
+          ) : (
+            <Link
+              href="/register"
+              className="rounded-xl bg-sage-600 px-3.5 py-2 text-xs font-bold text-white shadow-card"
+            >
+              Mulai Gratis
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-sage-200 bg-white text-sage-800 cursor-pointer"
+            aria-label={mobileMenuOpen ? "Tutup navigasi" : "Buka navigasi"}
+          >
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
+      </nav>
+
+      {/* Mobile Dropdown Navigation */}
+      {mobileMenuOpen ? (
+        <div className="border-t border-sage-200/70 bg-cloud px-4 pb-4 pt-3 md:hidden">
+          <div className="flex flex-col space-y-1 text-sm font-semibold">
+            <Link
+              href={isLanding ? "#beranda" : "/"}
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-xl px-3 py-2.5 text-ink hover:bg-sage-100/80"
+            >
+              Beranda
+            </Link>
+            <Link
+              href={isLanding ? "#fitur" : "/#fitur"}
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-xl px-3 py-2.5 text-muted-text hover:bg-sage-100/80 hover:text-ink"
+            >
+              Fitur
+            </Link>
+            <Link
+              href={isLanding ? "#cara-kerja" : "/#cara-kerja"}
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-xl px-3 py-2.5 text-muted-text hover:bg-sage-100/80 hover:text-ink"
+            >
+              Cara Kerja
+            </Link>
+            <Link
+              href="/pricing"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-xl px-3 py-2.5 text-muted-text hover:bg-sage-100/80 hover:text-ink"
+            >
+              Harga
+            </Link>
+          </div>
+          <div className="mt-3 pt-3 border-t border-sage-200/70 flex items-center gap-2">
+            {user ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  logout();
+                }}
+                className="w-full"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Keluar</span>
+              </Button>
+            ) : (
+              <>
+                <Link href="/login" className="flex-1" onClick={() => setMobileMenuOpen(false)}>
+                  <Button variant="outline" size="sm" className="w-full">
+                    Masuk
+                  </Button>
+                </Link>
+                <Link href="/register" className="flex-1" onClick={() => setMobileMenuOpen(false)}>
+                  <Button size="sm" className="w-full">
+                    Daftar Gratis
+                  </Button>
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
     </header>
   );
 }

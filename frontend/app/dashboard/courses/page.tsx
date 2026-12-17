@@ -2,7 +2,18 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, BookOpen, User, Hash, Edit2, Trash2, CheckCircle2, Search, SlidersHorizontal, X, RotateCcw } from "lucide-react";
+import {
+  Plus,
+  BookOpen,
+  User,
+  Hash,
+  Edit2,
+  Trash2,
+  Search,
+  SlidersHorizontal,
+  X,
+  RotateCcw,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
@@ -15,7 +26,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 const COLOR_PRESETS = [
-  "#6366F1", // Indigo
+  "#7C8B7D", // Sage
+  "#627263", // Forest Sage
   "#3B82F6", // Blue
   "#06B6D4", // Cyan
   "#10B981", // Emerald
@@ -23,7 +35,6 @@ const COLOR_PRESETS = [
   "#F59E0B", // Amber
   "#EF4444", // Red
   "#EC4899", // Pink
-  "#8B5CF6", // Purple
   "#64748B", // Slate
 ];
 
@@ -47,18 +58,16 @@ export default function CoursesPage() {
     );
   }, [courses, search]);
 
-  // Dialogs
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [deletingCourse, setDeletingCourse] = useState<Course | null>(null);
   const [deleteWarning, setDeleteWarning] = useState<string | null>(null);
 
-  // Form
   const [formData, setFormData] = useState({
     name: "",
     code: "",
     lecturer: "",
-    color: "#6366F1",
+    color: "#7C8B7D",
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -88,7 +97,7 @@ export default function CoursesPage() {
       name: "",
       code: "",
       lecturer: "",
-      color: "#6366F1",
+      color: "#7C8B7D",
     });
     setIsCreateOpen(true);
   };
@@ -99,7 +108,7 @@ export default function CoursesPage() {
       name: c.name,
       code: c.code || "",
       lecturer: c.lecturer || "",
-      color: c.color || "#6366F1",
+      color: c.color || "#7C8B7D",
     });
   };
 
@@ -163,44 +172,49 @@ export default function CoursesPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 flex justify-center text-sm text-[#9C9C9C]">
+      <div className="max-w-6xl mx-auto px-5 sm:px-8 py-12 flex justify-center text-sm text-muted-text">
         Memuat mata kuliah...
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-28 md:pb-8">
+    <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 pb-32 md:pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0A0A0A]">Daftar Mata Kuliah</h1>
-          <p className="text-xs sm:text-sm text-[#6B6B6B] mt-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sage-700">
+            Akademik
+          </p>
+          <h1 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+            Daftar Mata Kuliah
+          </h1>
+          <p className="text-xs sm:text-sm text-muted-text mt-1">
             Organisir penugasan Anda berdasarkan mata kuliah dan nama dosen.
           </p>
         </div>
 
-        <Button onClick={handleOpenCreate}>
-          <Plus className="w-4 h-4 mr-1.5" />
-          Tambah Mata Kuliah
+        <Button onClick={handleOpenCreate} className="w-full sm:w-auto">
+          <Plus className="w-4 h-4" />
+          <span>Tambah Mata Kuliah</span>
         </Button>
       </div>
 
-      {/* Desktop Search Card */}
-      <Card className="mb-6 p-3 hidden md:block">
+      {/* Desktop & Tablet Search Card */}
+      <Card className="mb-6 p-3.5 hidden md:block">
         <div className="relative max-w-md">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-[#9C9C9C]" />
+          <Search className="w-4 h-4 absolute left-3.5 top-3 text-muted-text" />
           <Input
             placeholder="Cari nama mata kuliah, kode, atau nama dosen..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 pr-9 h-9 text-xs"
+            className="pl-10 pr-9 h-10 text-xs"
           />
           {search ? (
             <button
               type="button"
               onClick={() => setSearch("")}
-              className="absolute right-3 top-2.5 text-[#9C9C9C] hover:text-[#0A0A0A]"
+              className="absolute right-3 top-3 text-muted-text hover:text-ink cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -211,13 +225,13 @@ export default function CoursesPage() {
       {/* Mobile Active Search Chip */}
       {search ? (
         <div className="md:hidden flex items-center justify-between gap-2 mb-4">
-          <Badge variant="default" className="text-[10px] bg-indigo-50 text-[#6366F1] border-indigo-200">
-            Pencarian: "{search}" ({filteredCourses.length})
+          <Badge variant="default" className="text-[10px]">
+            Pencarian: &quot;{search}&quot; ({filteredCourses.length})
           </Badge>
           <button
             type="button"
             onClick={() => setSearch("")}
-            className="text-[11px] font-medium text-red-600 hover:text-red-700 flex items-center gap-1"
+            className="text-[11px] font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             Reset
@@ -225,17 +239,17 @@ export default function CoursesPage() {
         </div>
       ) : null}
 
-      {/* Mobile Floating Action Button (above bottom navbar) */}
+      {/* Mobile Floating Action Button */}
       <button
         type="button"
         onClick={() => setIsFilterModalOpen(true)}
-        className="md:hidden fixed bottom-16 right-4 z-30 flex items-center gap-2 bg-[#6366F1] text-white px-3.5 py-2.5 rounded-full shadow-lg shadow-indigo-500/25 hover:bg-[#4F46E5] active:scale-95 transition-all text-xs font-semibold"
+        className="md:hidden fixed bottom-20 right-4 z-30 flex items-center gap-2 bg-sage-600 text-white px-4 py-2.5 rounded-full shadow-soft hover:bg-sage-700 active:scale-95 transition-all text-xs font-bold cursor-pointer"
         aria-label="Cari Mata Kuliah"
       >
         <SlidersHorizontal className="w-3.5 h-3.5" />
         <span>Cari Kuliah</span>
         {search ? (
-          <span className="w-4 h-4 bg-white text-[#6366F1] rounded-full text-[10px] font-bold flex items-center justify-center">
+          <span className="w-4 h-4 bg-white text-sage-700 rounded-full text-[10px] font-extrabold flex items-center justify-center">
             1
           </span>
         ) : null}
@@ -250,20 +264,20 @@ export default function CoursesPage() {
       >
         <div className="space-y-4 text-xs">
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1.5">Kata Kunci Pencarian</label>
+            <label className="block font-semibold text-ink mb-1.5">Kata Kunci Pencarian</label>
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-3 text-[#9C9C9C]" />
+              <Search className="w-4 h-4 absolute left-3.5 top-3.5 sm:top-3 text-muted-text" />
               <Input
                 placeholder="Nama mata kuliah, kode, atau dosen..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 pr-9 h-9 text-xs"
+                className="pl-10 pr-9"
               />
               {search ? (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  className="absolute right-3 top-2.5 text-[#9C9C9C] hover:text-[#0A0A0A]"
+                  className="absolute right-3 top-3 text-muted-text hover:text-ink cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -278,17 +292,15 @@ export default function CoursesPage() {
               size="sm"
               onClick={() => setSearch("")}
               disabled={!search}
-              className="text-xs text-[#6B6B6B]"
             >
-              <RotateCcw className="w-3.5 h-3.5 mr-1" />
-              Reset
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
             </Button>
 
             <Button
               type="button"
               size="sm"
               onClick={() => setIsFilterModalOpen(false)}
-              className="text-xs"
             >
               Terapkan ({filteredCourses.length} Hasil)
             </Button>
@@ -298,86 +310,94 @@ export default function CoursesPage() {
 
       {/* Courses Grid */}
       {filteredCourses.length === 0 ? (
-        <Card className="text-center py-16">
-          <div className="w-12 h-12 rounded-full bg-zinc-100 flex items-center justify-center mx-auto text-[#9C9C9C] mb-3">
-            <BookOpen className="w-6 h-6 text-zinc-400" />
-          </div>
-          <h3 className="text-sm font-semibold text-[#0A0A0A]">Tidak Ada Mata Kuliah Ditemukan</h3>
-          <p className="text-xs text-[#6B6B6B] mt-1 max-w-sm mx-auto">
-            {search
-              ? "Coba kata kunci pencarian lain atau klik reset."
-              : "Tambahkan mata kuliah yang Anda ambil semester ini untuk memudahkan kategorisasi tugas."}
-          </p>
-          <div className="mt-4 flex items-center justify-center gap-2">
-            {search ? (
-              <Button size="sm" variant="outline" onClick={() => setSearch("")}>
-                <RotateCcw className="w-3.5 h-3.5 mr-1" />
-                Reset Pencarian
+        <div className="relative overflow-hidden rounded-3xl border border-white bg-white shadow-card">
+          <div className="dot-pattern absolute inset-0 opacity-45" />
+          <div className="relative text-center px-6 py-16">
+            <div className="w-14 h-14 rounded-full bg-sage-100 ring-8 ring-sage-50 flex items-center justify-center mx-auto text-sage-700 mb-4">
+              <BookOpen className="w-7 h-7" />
+            </div>
+            <h3 className="text-base font-extrabold text-ink">
+              Tidak Ada Mata Kuliah Ditemukan
+            </h3>
+            <p className="text-xs sm:text-sm text-muted-text mt-1.5 max-w-sm mx-auto">
+              {search
+                ? "Coba kata kunci pencarian lain atau klik reset."
+                : "Tambahkan mata kuliah yang Anda ambil semester ini untuk memudahkan kategorisasi tugas."}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              {search ? (
+                <Button size="sm" variant="outline" onClick={() => setSearch("")}>
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Pencarian</span>
+                </Button>
+              ) : null}
+              <Button size="sm" onClick={handleOpenCreate}>
+                <Plus className="w-4 h-4" />
+                <span>Tambah Sekarang</span>
               </Button>
-            ) : null}
-            <Button size="sm" onClick={handleOpenCreate}>
-              <Plus className="w-4 h-4 mr-1" />
-              Tambah Sekarang
-            </Button>
+            </div>
           </div>
-        </Card>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredCourses.map((c) => (
             <Card key={c.id} className="relative overflow-hidden card-hover flex flex-col justify-between">
-              {/* Color bar top */}
               <div
                 className="absolute top-0 left-0 right-0 h-1.5"
-                style={{ backgroundColor: c.color || "#6366F1" }}
+                style={{ backgroundColor: c.color || "#7C8B7D" }}
               />
 
               <div className="pt-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="font-bold text-base text-[#0A0A0A] truncate">{c.name}</h3>
+                    <h3 className="font-extrabold text-base text-ink truncate">{c.name}</h3>
                     {c.code ? (
-                      <div className="flex items-center gap-1 text-xs text-[#6B6B6B] mt-1">
-                        <Hash className="w-3.5 h-3.5 text-[#9C9C9C]" />
+                      <div className="flex items-center gap-1 text-xs text-muted-text mt-1">
+                        <Hash className="w-3.5 h-3.5 text-sage-500" />
                         <span>{c.code}</span>
                       </div>
                     ) : null}
                   </div>
 
                   <span
-                    className="w-4 h-4 rounded-full shrink-0 mt-1"
-                    style={{ backgroundColor: c.color || "#6366F1" }}
+                    className="w-4 h-4 rounded-full shrink-0 mt-1 ring-2 ring-sage-100"
+                    style={{ backgroundColor: c.color || "#7C8B7D" }}
                     title={c.color}
                   />
                 </div>
 
                 {c.lecturer ? (
-                  <div className="flex items-center gap-1.5 text-xs text-[#6B6B6B] mt-3">
-                    <User className="w-3.5 h-3.5 text-[#9C9C9C]" />
+                  <div className="flex items-center gap-1.5 text-xs text-muted-text mt-3">
+                    <User className="w-3.5 h-3.5 text-sage-500 shrink-0" />
                     <span className="truncate">Dosen: {c.lecturer}</span>
                   </div>
                 ) : null}
               </div>
 
-              <div className="mt-6 pt-3 border-t border-[#E8E8EC] flex items-center justify-between">
+              <div className="mt-6 pt-3.5 border-t border-sage-100 flex items-center justify-between">
                 <Badge variant="outline" className="text-[11px]">
                   {c.task_count || 0} Tugas Terhubung
                 </Badge>
 
                 <div className="flex items-center gap-1">
                   <button
+                    type="button"
                     onClick={() => handleOpenEdit(c)}
-                    className="p-1.5 rounded-[6px] text-[#6B6B6B] hover:text-[#0A0A0A] hover:bg-zinc-100 transition-colors"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-muted-text hover:text-ink hover:bg-sage-100 transition-colors cursor-pointer"
                     title="Edit"
+                    aria-label="Edit Mata Kuliah"
                   >
                     <Edit2 className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       setDeletingCourse(c);
                       setDeleteWarning(null);
                     }}
-                    className="p-1.5 rounded-[6px] text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
                     title="Hapus"
+                    aria-label="Hapus Mata Kuliah"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -397,8 +417,8 @@ export default function CoursesPage() {
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">
-              Nama Mata Kuliah <span className="text-red-500">*</span>
+            <label className="block font-semibold text-ink mb-1.5">
+              Nama Mata Kuliah <span className="text-rose-500">*</span>
             </label>
             <Input
               placeholder="Contoh: Pemrograman Web Lanjut"
@@ -408,9 +428,9 @@ export default function CoursesPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Kode Kuliah</label>
+              <label className="block font-semibold text-ink mb-1.5">Kode Kuliah</label>
               <Input
                 placeholder="Contoh: IF-301"
                 value={formData.code}
@@ -418,7 +438,7 @@ export default function CoursesPage() {
               />
             </div>
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Dosen Pengampu</label>
+              <label className="block font-semibold text-ink mb-1.5">Dosen Pengampu</label>
               <Input
                 placeholder="Contoh: Dr. Ir. Anton"
                 value={formData.lecturer}
@@ -428,16 +448,16 @@ export default function CoursesPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1.5">Warna Identitas</label>
-            <div className="flex items-center gap-2 flex-wrap">
+            <label className="block font-semibold text-ink mb-2">Warna Identitas</label>
+            <div className="flex items-center gap-2.5 flex-wrap">
               {COLOR_PRESETS.map((color) => (
                 <button
                   key={color}
                   type="button"
                   onClick={() => setFormData({ ...formData, color })}
-                  className={`w-7 h-7 rounded-full transition-transform ${
+                  className={`w-7 h-7 rounded-full transition-transform cursor-pointer ${
                     formData.color === color
-                      ? "ring-2 ring-offset-2 ring-[#6366F1] scale-110"
+                      ? "ring-2 ring-offset-2 ring-sage-600 scale-110"
                       : "hover:scale-105"
                   }`}
                   style={{ backgroundColor: color }}
@@ -472,8 +492,8 @@ export default function CoursesPage() {
       >
         <form onSubmit={handleEditSubmit} className="space-y-4 text-xs">
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1">
-              Nama Mata Kuliah <span className="text-red-500">*</span>
+            <label className="block font-semibold text-ink mb-1.5">
+              Nama Mata Kuliah <span className="text-rose-500">*</span>
             </label>
             <Input
               value={formData.name}
@@ -482,16 +502,16 @@ export default function CoursesPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Kode Kuliah</label>
+              <label className="block font-semibold text-ink mb-1.5">Kode Kuliah</label>
               <Input
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value })}
               />
             </div>
             <div>
-              <label className="block font-medium text-[#0A0A0A] mb-1">Dosen Pengampu</label>
+              <label className="block font-semibold text-ink mb-1.5">Dosen Pengampu</label>
               <Input
                 value={formData.lecturer}
                 onChange={(e) => setFormData({ ...formData, lecturer: e.target.value })}
@@ -500,16 +520,16 @@ export default function CoursesPage() {
           </div>
 
           <div>
-            <label className="block font-medium text-[#0A0A0A] mb-1.5">Warna Identitas</label>
-            <div className="flex items-center gap-2 flex-wrap">
+            <label className="block font-semibold text-ink mb-2">Warna Identitas</label>
+            <div className="flex items-center gap-2.5 flex-wrap">
               {COLOR_PRESETS.map((color) => (
                 <button
                   key={color}
                   type="button"
                   onClick={() => setFormData({ ...formData, color })}
-                  className={`w-7 h-7 rounded-full transition-transform ${
+                  className={`w-7 h-7 rounded-full transition-transform cursor-pointer ${
                     formData.color === color
-                      ? "ring-2 ring-offset-2 ring-[#6366F1] scale-110"
+                      ? "ring-2 ring-offset-2 ring-sage-600 scale-110"
                       : "hover:scale-105"
                   }`}
                   style={{ backgroundColor: color }}
@@ -546,7 +566,7 @@ export default function CoursesPage() {
         description={
           <>
             Apakah Anda yakin ingin menghapus mata kuliah{" "}
-            <strong className="text-[#0A0A0A]">{deletingCourse?.name}</strong>?
+            <strong className="text-ink">{deletingCourse?.name}</strong>?
           </>
         }
         confirmText={deleteWarning ? "Tetap Hapus & Lepas Relasi" : "Hapus"}
@@ -554,7 +574,7 @@ export default function CoursesPage() {
         onConfirm={() => handleDelete(Boolean(deleteWarning))}
       >
         {deleteWarning ? (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-800 space-y-1.5 leading-relaxed">
+          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-xs text-amber-800 space-y-1.5 leading-relaxed">
             <p className="font-bold text-amber-900">Perhatian:</p>
             <p>{deleteWarning}</p>
             <p className="text-[11px] text-amber-700">

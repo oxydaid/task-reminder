@@ -398,7 +398,26 @@ func (h *Handler) Update(c *fiber.Ctx) error {
 		reminderEnabled = 0
 	}
 
-	if reminderEnabled == 1 && h.subSvc != nil {
+	// An edit without "status" keeps the current one.
+	var status string
+	var completedAt *string
+	if err := h.db.QueryRow("SELECT status, completed_at FROM tasks WHERE id = ? AND user_id = ?", id, user.ID).Scan(&status, &completedAt); err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"success": false,
+			"error": fiber.Map{"code": "NOT_FOUND", "message": "Tugas tidak ditemukan"},
+		})
+	}
+	nowStr := time.Now().UTC().Format(time.RFC3339)
+	if req.Status != nil {
+		if *req.Status != "completed" {
+			status, completedAt = "pending", nil
+		} else if status != "completed" {
+			status, completedAt = "completed", &nowStr
+		}
+	}
+
+	// Only pending tasks count against the reminder quota.
+	if status == "pending" && reminderEnabled == 1 && h.subSvc != nil {
 		if allowed, msg, _ := h.subSvc.CanEnableReminder(user.ID, id); !allowed {
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
 				"success": false,
@@ -410,14 +429,6 @@ func (h *Handler) Update(c *fiber.Ctx) error {
 	reminderOffset := 2880
 	if req.ReminderOffsetMinutes != nil && *req.ReminderOffsetMinutes > 0 {
 		reminderOffset = *req.ReminderOffsetMinutes
-	}
-
-	status := "pending"
-	var completedAt *string
-	nowStr := time.Now().UTC().Format(time.RFC3339)
-	if req.Status != nil && *req.Status == "completed" {
-		status = "completed"
-		completedAt = &nowStr
 	}
 
 	res, err := h.db.Exec(`

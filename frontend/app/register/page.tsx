@@ -3,19 +3,22 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Lock, Smartphone, User, AlertCircle } from "lucide-react";
+import { Lock, Smartphone, User, AlertCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { register } = useAuth();
+  const { register, login } = useAuth();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpStep, setOtpStep] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,15 +34,19 @@ export default function RegisterPage() {
       setError("Nomor WhatsApp wajib diisi");
       return;
     }
-    if (password.length < 6) {
-      setError("Password minimal 6 karakter");
+    if (password.length < 8) {
+      setError("Password minimal 8 karakter");
       return;
     }
 
     setLoading(true);
     try {
-      await register(name, phone, password);
-      router.push("/dashboard");
+      if (otpStep) {
+        if (await login(phone, password, otp)) router.push("/dashboard");
+      } else {
+        await register(name, phone, password);
+        setOtpStep(true);
+      }
     } catch (err: any) {
       setError(err.message || "Gagal mendaftar. Silakan coba lagi.");
     } finally {
@@ -48,26 +55,26 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[#FAFAFA]">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 font-bold text-lg text-[#0A0A0A]">
-            <div className="w-8 h-8 rounded-[8px] bg-[#6366F1] flex items-center justify-center text-white">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-            <span>Task Reminder</span>
-          </Link>
-          <p className="mt-2 text-xs text-[#6B6B6B]">Daftar gratis untuk mulai mengatur pengingat tugas</p>
+    <div className="relative min-h-screen flex items-center justify-center p-4 sm:p-6 bg-cream overflow-hidden">
+      <div className="absolute inset-0 dot-pattern opacity-40" />
+      <div className="hero-glow absolute inset-0" />
+
+      <div className="relative w-full max-w-sm">
+        <div className="text-center mb-7">
+          <BrandLogo href="/" size="lg" />
+          <p className="mt-2.5 text-xs text-muted-text">
+            Daftar gratis untuk mulai mengatur pengingat tugas
+          </p>
         </div>
 
-        <Card>
+        <Card className="border-white shadow-soft">
           <CardHeader>
-            <CardTitle>Buat Akun Baru</CardTitle>
+            <CardTitle className="text-lg">Buat Akun Baru</CardTitle>
             <CardDescription>Cukup nomor WhatsApp dan password</CardDescription>
           </CardHeader>
           <CardContent>
             {error ? (
-              <div className="mb-4 p-3 rounded-[6px] bg-red-50 border border-red-200 text-xs text-red-600 flex items-start gap-2">
+              <div className="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-600 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
@@ -75,70 +82,100 @@ export default function RegisterPage() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#0A0A0A] mb-1.5">
+                <label className="block text-xs font-semibold text-ink mb-1.5">
                   Nama Lengkap
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 absolute left-3 top-3 text-[#9C9C9C]" />
+                  <User className="w-4 h-4 absolute left-3.5 top-3.5 sm:top-3 text-muted-text" />
                   <Input
                     type="text"
                     placeholder="Contoh: Budi Pratama"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="pl-9"
-                    disabled={loading}
+                    className="pl-10"
+                    disabled={loading || otpStep}
                     autoComplete="name"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#0A0A0A] mb-1.5">
+                <label className="block text-xs font-semibold text-ink mb-1.5">
                   Nomor WhatsApp
                 </label>
                 <div className="relative">
-                  <Smartphone className="w-4 h-4 absolute left-3 top-3 text-[#9C9C9C]" />
+                  <Smartphone className="w-4 h-4 absolute left-3.5 top-3.5 sm:top-3 text-muted-text" />
                   <Input
                     type="tel"
                     placeholder="Contoh: 08123456789"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="pl-9"
-                    disabled={loading}
+                    className="pl-10"
+                    disabled={loading || otpStep}
                     autoComplete="tel"
                   />
                 </div>
-                <span className="text-[11px] text-[#9C9C9C] mt-1 block">
+                <span className="text-[11px] text-muted-text mt-1 block">
                   Format: 08xx, +62xx, atau 62xx
                 </span>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#0A0A0A] mb-1.5">
+                <label className="block text-xs font-semibold text-ink mb-1.5">
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3 top-3 text-[#9C9C9C]" />
+                  <Lock className="w-4 h-4 absolute left-3.5 top-3.5 sm:top-3 text-muted-text" />
                   <Input
                     type="password"
-                    placeholder="Minimal 6 karakter"
+                    placeholder="Minimal 8 karakter"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pl-9"
-                    disabled={loading}
+                    className="pl-10"
+                    disabled={loading || otpStep}
                     autoComplete="new-password"
                   />
                 </div>
               </div>
 
+              {otpStep ? (
+                <div>
+                  <label htmlFor="otp" className="block text-xs font-semibold text-ink mb-1.5">
+                    Kode OTP (dikirim ke WhatsApp Anda)
+                  </label>
+                  <Input
+                    id="otp"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    placeholder="6 digit"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    disabled={loading}
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="mt-1.5 text-[11px] font-semibold text-sage-700 hover:underline cursor-pointer"
+                    onClick={() => {
+                      setOtpStep(false);
+                      setOtp("");
+                      setError(null);
+                    }}
+                  >
+                    Ubah data atau kirim ulang kode (tunggu 1 menit)
+                  </button>
+                </div>
+              ) : null}
+
               <Button type="submit" className="w-full" isLoading={loading}>
-                Daftar Akun
+                {otpStep ? "Verifikasi" : "Daftar Akun"}
               </Button>
             </form>
 
-            <div className="mt-6 pt-4 border-t border-[#E8E8EC] text-center text-xs text-[#6B6B6B]">
+            <div className="mt-6 pt-4 border-t border-sage-100 text-center text-xs text-muted-text">
               Sudah memiliki akun?{" "}
-              <Link href="/login" className="font-semibold text-[#6366F1] hover:underline">
+              <Link href="/login" className="font-bold text-sage-700 hover:underline">
                 Masuk di sini
               </Link>
             </div>

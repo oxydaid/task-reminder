@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Trash2, AlertTriangle, Info, CheckCircle2 } from "lucide-react";
+import { Trash2, AlertTriangle, Info } from "lucide-react";
 import { Dialog } from "./dialog";
 import { Button } from "./button";
 
@@ -38,7 +38,7 @@ export function ConfirmDialog({
     if (icon) return icon;
     if (variant === "destructive") {
       return (
-        <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+        <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
           <Trash2 className="w-6 h-6" />
         </div>
       );
@@ -51,7 +51,7 @@ export function ConfirmDialog({
       );
     }
     return (
-      <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-[#6366F1] flex items-center justify-center shrink-0">
+      <div className="w-12 h-12 rounded-2xl bg-sage-100 text-sage-700 flex items-center justify-center shrink-0">
         <Info className="w-6 h-6" />
       </div>
     );
@@ -63,8 +63,8 @@ export function ConfirmDialog({
         {renderIcon()}
 
         <div>
-          <h3 className="text-lg font-bold text-[#0A0A0A] tracking-tight">{title}</h3>
-          <div className="text-xs sm:text-sm text-[#6B6B6B] mt-1.5 leading-relaxed">
+          <h3 className="text-lg font-extrabold text-ink tracking-tight">{title}</h3>
+          <div className="text-xs sm:text-sm text-muted-text mt-1.5 leading-relaxed">
             {description}
           </div>
         </div>

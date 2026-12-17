@@ -1,36 +1,41 @@
 import Link from "next/link";
-import { CheckCircle2 } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export function Footer() {
   return (
-    <footer className="w-full border-t border-[#E8E8EC] bg-white py-12 px-4 sm:px-6">
-      <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-[6px] bg-[#6366F1] flex items-center justify-center text-white">
-            <CheckCircle2 className="w-4 h-4" />
-          </div>
-          <span className="font-bold text-sm text-[#0A0A0A]">Task Reminder</span>
-          <span className="text-xs text-[#9C9C9C]">© {new Date().getFullYear()}</span>
+    <footer className="border-t border-sage-100 bg-white">
+      <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-10 md:flex-row md:items-center md:justify-between lg:px-8">
+        <div>
+          <BrandLogo href="/" size="sm" />
+          <p className="mt-3 text-xs text-muted-text">
+            Bantu kamu menjalani kuliah dengan lebih teratur.
+          </p>
         </div>
 
-        <div className="flex items-center gap-6 text-xs text-[#6B6B6B]">
-          <Link href="/" className="hover:text-[#0A0A0A] transition-colors">
+        <div className="flex flex-wrap gap-x-6 gap-y-3 text-xs font-semibold text-muted-text">
+          <Link href="/#beranda" className="transition hover:text-sage-700">
             Beranda
           </Link>
-          <Link href="/pricing" className="hover:text-[#0A0A0A] transition-colors">
-            Pricing
+          <Link href="/#fitur" className="transition hover:text-sage-700">
+            Fitur
           </Link>
-          <Link href="/login" className="hover:text-[#0A0A0A] transition-colors">
+          <Link href="/#cara-kerja" className="transition hover:text-sage-700">
+            Cara Kerja
+          </Link>
+          <Link href="/pricing" className="transition hover:text-sage-700">
+            Harga
+          </Link>
+          <Link href="/login" className="transition hover:text-sage-700">
             Masuk
           </Link>
-          <Link href="/register" className="hover:text-[#0A0A0A] transition-colors">
+          <Link href="/register" className="transition hover:text-sage-700">
             Daftar
           </Link>
         </div>
 
-        <div className="text-xs text-[#9C9C9C] text-center md:text-right">
-          Pengingat tugas kuliah via WhatsApp. Sederhana, tepat waktu, dan ringan.
-        </div>
+        <p className="text-xs text-muted-text md:text-right">
+          © {new Date().getFullYear()} Taskly. Dibuat untuk mahasiswa.
+        </p>
       </div>
     </footer>
   );

@@ -13,7 +13,6 @@ import (
 	"task-reminder/backend/internal/database"
 	"task-reminder/backend/internal/outbox"
 	"task-reminder/backend/internal/subscriptions"
-	"task-reminder/backend/internal/whatsapp"
 )
 
 type ReminderLog struct {
@@ -33,7 +32,6 @@ type ReminderLog struct {
 
 type Scheduler struct {
 	db        *database.DB
-	wa        *whatsapp.Service
 	outbox    *outbox.Service
 	subSvc    *subscriptions.Service
 	loc       *time.Location
@@ -43,7 +41,7 @@ type Scheduler struct {
 	mu        sync.Mutex
 }
 
-func NewScheduler(db *database.DB, wa *whatsapp.Service, outbox *outbox.Service, subSvc *subscriptions.Service) *Scheduler {
+func NewScheduler(db *database.DB, outbox *outbox.Service, subSvc *subscriptions.Service) *Scheduler {
 	loc, err := time.LoadLocation("Asia/Jakarta")
 	if err != nil {
 		loc = time.FixedZone("WIB", 7*3600)
@@ -51,7 +49,6 @@ func NewScheduler(db *database.DB, wa *whatsapp.Service, outbox *outbox.Service,
 
 	return &Scheduler{
 		db:     db,
-		wa:     wa,
 		outbox: outbox,
 		subSvc: subSvc,
 		loc:    loc,
@@ -220,6 +217,7 @@ func (s *Scheduler) CheckAndSend() {
 		  AND t.deadline_at <= ?
 		  AND (us.reminder_enabled IS NULL OR us.reminder_enabled = 1)
 		  AND u.is_active = 1
+		ORDER BY t.deadline_at
 	`
 
 	rows, err := s.db.Query(query, windowStartStr, windowEndStr)
@@ -262,7 +260,26 @@ func (s *Scheduler) CheckAndSend() {
 	}
 	rows.Close() // Release connection immediately before processing targets
 
+	limits := map[string]int{}
+	used := map[string]int{}
 	for _, pt := range targets {
+		// Tasks more than 24h overdue have no stage left, so they take no slot.
+		if s.subSvc != nil && pt.DeadlineAt.After(nowUTC.Add(-24*time.Hour)) {
+			limit, ok := limits[pt.UserID]
+			if !ok {
+				plan, _, err := s.subSvc.GetActivePlan(pt.UserID)
+				if err != nil {
+					log.Printf("[Scheduler] Error reading plan of %s: %v", pt.UserID, err)
+					continue
+				}
+				limit = plan.NotificationLimit
+				limits[pt.UserID] = limit
+			}
+			if used[pt.UserID]++; used[pt.UserID] > limit {
+				continue
+			}
+		}
+
 		stages := getStagesForTask(pt.DeadlineAt, pt.OffsetMinutes)
 
 		for _, stage := range stages {
@@ -278,16 +295,28 @@ func (s *Scheduler) processSingleReminder(taskID, userID, taskTitle, courseName 
 	// Check if already sent or attempted too many times
 	var status string
 	var attemptCount int
-	var logID string
+	var logID, loggedAt string
+	scheduledAt := stage.WindowStart.Format(time.RFC3339)
 
 	err := s.db.QueryRow(`
-		SELECT id, status, attempt_count FROM reminder_logs
+		SELECT id, status, attempt_count, scheduled_at FROM reminder_logs
 		WHERE task_id = ? AND offset_minutes = ?
-	`, taskID, stage.OffsetMinutes).Scan(&logID, &status, &attemptCount)
+	`, taskID, stage.OffsetMinutes).Scan(&logID, &status, &attemptCount, &loggedAt)
 
 	nowStr := time.Now().UTC().Format(time.RFC3339)
 
-	if err == nil {
+	if err == nil && loggedAt != scheduledAt {
+		// The deadline moved since this stage was logged, so it is due again.
+		_, err = s.db.Exec(`
+			UPDATE reminder_logs
+			SET scheduled_at = ?, status = 'pending', attempt_count = 0, sent_at = NULL, last_error = '', updated_at = ?
+			WHERE id = ?
+		`, scheduledAt, nowStr, logID)
+		if err != nil {
+			return
+		}
+		attemptCount = 0
+	} else if err == nil {
 		if status == "sent" {
 			// Already sent for this stage, do nothing!
 			return
@@ -299,7 +328,6 @@ func (s *Scheduler) processSingleReminder(taskID, userID, taskTitle, courseName 
 	} else if err == sql.ErrNoRows {
 		// Create initial pending record
 		logID = uuid.New().String()
-		scheduledAt := stage.WindowStart.Format(time.RFC3339)
 		_, err = s.db.Exec(`
 			INSERT INTO reminder_logs (id, user_id, task_id, reminder_type, offset_minutes, scheduled_at, status, attempt_count, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?)
@@ -356,7 +384,7 @@ Jangan lupa diselesaikan dan beri tanda centang pada web, ya! 💪`, taskTitle, 
 	}
 
 	attemptCount++
-	dedupKey := fmt.Sprintf("reminder:%s:%d", taskID, stage.OffsetMinutes)
+	dedupKey := fmt.Sprintf("reminder:%s:%d:%d", taskID, stage.OffsetMinutes, deadlineAt.Unix())
 
 	if s.outbox != nil {
 		_, err := s.outbox.Enqueue(phone, message, "", dedupKey)
@@ -369,23 +397,6 @@ Jangan lupa diselesaikan dan beri tanda centang pada web, ya! 💪`, taskTitle, 
 			`, attemptCount, err.Error(), nowStr, logID)
 		} else {
 			log.Printf("[Scheduler] Enqueued reminder to outbox for %s (task: '%s', stage: %d)\n", phone, taskTitle, stage.OffsetMinutes)
-			_, _ = s.db.Exec(`
-				UPDATE reminder_logs
-				SET status = 'sent', attempt_count = ?, sent_at = ?, last_error = '', updated_at = ?
-				WHERE id = ?
-			`, attemptCount, nowStr, nowStr, logID)
-		}
-	} else if s.wa != nil {
-		sendErr := s.wa.SendMessage(phone, message)
-		if sendErr != nil {
-			log.Printf("[Scheduler] Failed sending reminder to %s for task '%s' (stage: %d): %v\n", phone, taskTitle, stage.OffsetMinutes, sendErr)
-			_, _ = s.db.Exec(`
-				UPDATE reminder_logs
-				SET status = 'failed', attempt_count = ?, last_error = ?, updated_at = ?
-				WHERE id = ?
-			`, attemptCount, sendErr.Error(), nowStr, logID)
-		} else {
-			log.Printf("[Scheduler] Successfully sent reminder to %s for task '%s' (stage: %d)\n", phone, taskTitle, stage.OffsetMinutes)
 			_, _ = s.db.Exec(`
 				UPDATE reminder_logs
 				SET status = 'sent', attempt_count = ?, sent_at = ?, last_error = '', updated_at = ?

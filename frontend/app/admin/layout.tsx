@@ -29,7 +29,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (loading || !isAdmin) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-16 flex justify-center text-sm text-[#9C9C9C]">
+      <div className="max-w-6xl mx-auto px-5 py-16 flex justify-center text-sm text-muted-text">
         Memeriksa hak akses administrator...
       </div>
     );
@@ -47,18 +47,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   ];
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] bg-[#FAFAFA]">
-      {/* Sub-header navigation for admin */}
-      <div className="bg-white border-b border-[#E8E8EC] sticky top-14 z-30">
+    <div className="min-h-screen bg-cloud">
+      {/* Mobile & Tablet Horizontal Admin Sub-navigation (Desktop uses AppShell Sidebar) */}
+      <div className="lg:hidden bg-white/95 backdrop-blur-md border-b border-sage-200/70 sticky top-[65px] z-20">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between py-2 sm:py-0">
           <div className="flex items-center gap-1.5 py-1 sm:py-3 shrink-0">
             <ShieldAlert className="w-4 h-4 text-amber-600" />
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-600">
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-amber-700">
               Admin Panel
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-1.5 sm:py-2 whitespace-nowrap -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 sm:py-2 whitespace-nowrap -mx-4 px-4 sm:mx-0 sm:px-0">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive =
@@ -70,10 +70,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-medium transition-all ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                     isActive
-                      ? "bg-[#6366F1] text-white shadow-xs"
-                      : "text-[#6B6B6B] hover:text-[#0A0A0A] hover:bg-zinc-100"
+                      ? "bg-sage-600 text-white shadow-card"
+                      : "text-muted-text hover:text-ink hover:bg-sage-100/70"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -85,7 +85,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-28 md:py-8">{children}</div>
+      <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-6 pb-28 md:py-8 lg:py-10">
+        {children}
+      </div>
     </div>
   );
 }

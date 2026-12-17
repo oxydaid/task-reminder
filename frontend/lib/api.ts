@@ -79,6 +79,7 @@ async function request<T = any>(
   const url = path.startsWith("http") ? path : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
 
   const headers = new Headers(options.headers || {});
+  headers.set("X-Requested-With", "fetch"); // required by the backend CSRF check
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }

@@ -4,6 +4,11 @@ import * as React from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+const DialogContext = React.createContext<{
+  onClose?: () => void;
+  hasRootTitle?: boolean;
+}>({});
+
 interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -32,45 +37,71 @@ export function Dialog({
     };
   }, [open]);
 
+  React.useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onOpenChange(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onOpenChange]);
+
+  const contextValue = React.useMemo(
+    () => ({
+      onClose: () => onOpenChange(false),
+      hasRootTitle: Boolean(title),
+    }),
+    [onOpenChange, title]
+  );
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in"
-        onClick={() => onOpenChange(false)}
-      />
+    <DialogContext.Provider value={contextValue}>
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        {/* Backdrop */}
+        <div
+          className="fixed inset-0 bg-ink/35 backdrop-blur-sm transition-opacity animate-in fade-in"
+          onClick={() => onOpenChange(false)}
+        />
 
-      {/* Dialog surface */}
-      <div
-        className={cn(
-          "relative z-10 w-full bg-white rounded-2xl border border-zinc-200/80 p-6 sm:p-7 shadow-2xl animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto",
-          maxWidth
-        )}
-      >
-        {title ? (
-          <div className="flex items-start justify-between gap-4 mb-5">
-            <div className="space-y-1">
-              <h2 className="text-lg font-bold text-[#0A0A0A] tracking-tight">{title}</h2>
-              {description ? (
-                <p className="text-xs sm:text-sm text-[#6B6B6B] leading-relaxed">{description}</p>
-              ) : null}
+        {/* Dialog surface */}
+        <div
+          role="dialog"
+          aria-modal="true"
+          className={cn(
+            "relative z-10 w-full bg-white rounded-t-3xl sm:rounded-3xl border border-sage-200/70 p-5 sm:p-7 shadow-soft animate-in zoom-in-95 duration-150 max-h-[90dvh] overflow-y-auto",
+            maxWidth
+          )}
+        >
+          {/* Subtle mobile bottom-sheet handle */}
+          <div className="w-10 h-1 rounded-full bg-sage-200 mx-auto mb-4 sm:hidden" />
+
+          {title ? (
+            <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-sage-100">
+              <div className="space-y-1">
+                <h2 className="text-lg font-extrabold text-ink tracking-tight">{title}</h2>
+                {description ? (
+                  <p className="text-xs sm:text-sm text-muted-text leading-relaxed">
+                    {description}
+                  </p>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-text hover:text-ink hover:bg-sage-100 transition-colors cursor-pointer"
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              className="p-1.5 -mr-1.5 -mt-1 rounded-lg text-zinc-400 hover:text-[#0A0A0A] hover:bg-zinc-100 transition-colors"
-              aria-label="Tutup"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        ) : null}
+          ) : null}
 
-        <div>{children}</div>
+          <div>{children}</div>
+        </div>
       </div>
-    </div>
+    </DialogContext.Provider>
   );
 }
 
@@ -88,13 +119,31 @@ export function DialogContent({
 
 export function DialogHeader({
   className,
+  children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
+  const { onClose, hasRootTitle } = React.useContext(DialogContext);
+
   return (
     <div
-      className={cn("flex flex-col space-y-1.5 pb-1", className)}
+      className={cn(
+        "flex items-start justify-between gap-4 pb-4 border-b border-sage-100",
+        className
+      )}
       {...props}
-    />
+    >
+      <div className="flex flex-col space-y-1 min-w-0 flex-1">{children}</div>
+      {!hasRootTitle && onClose ? (
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-text hover:text-ink hover:bg-sage-100 transition-colors cursor-pointer"
+          aria-label="Tutup"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -104,7 +153,7 @@ export function DialogTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h2
-      className={cn("text-lg font-bold text-[#0A0A0A] tracking-tight", className)}
+      className={cn("text-lg font-extrabold text-ink tracking-tight", className)}
       {...props}
     />
   );
@@ -114,7 +163,12 @@ export function DialogDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("text-xs sm:text-sm text-[#6B6B6B] leading-relaxed", className)} {...props} />;
+  return (
+    <p
+      className={cn("text-xs sm:text-sm text-muted-text leading-relaxed", className)}
+      {...props}
+    />
+  );
 }
 
 export function DialogFooter({
@@ -123,7 +177,10 @@ export function DialogFooter({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex items-center justify-end gap-2.5 pt-4", className)}
+      className={cn(
+        "flex items-center justify-end gap-2.5 pt-4 border-t border-sage-100",
+        className
+      )}
       {...props}
     />
   );
